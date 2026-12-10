@@ -8,7 +8,7 @@ export default function Education({ schoolName, titleOfStudy, dateOfStudy }) {
         <table>
             <caption className="visuallyHidden">Education</caption>
             <tbody>
-                <tr>
+                <tr className="sectionTitleRow">
                     <th className='title' colSpan={2}>Education</th>
                 </tr>
                 {hasEducation ? (

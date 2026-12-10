@@ -8,7 +8,7 @@ export default function Experience({ companyName, positionTitle, workDuration, j
         <table>
             <caption className="visuallyHidden">Experience</caption>
             <tbody>
-                <tr>
+                <tr className="sectionTitleRow">
                     <th className='title' colSpan={2}>Experience</th>
                 </tr>
                 {hasExperience ? (

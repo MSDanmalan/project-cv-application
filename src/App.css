@@ -386,8 +386,7 @@ th {
     }
 
     main {
-        display: flex;
-        gap: 1rem;
+        display: block;
         width: 100%;
         max-width: none;
         margin: 0;
@@ -397,25 +396,24 @@ th {
 
     main > table {
         width: 100%;
-        margin: 0;
-        break-inside: avoid-page;
-        page-break-inside: avoid;
+        margin: 0 0 1rem;
     }
 
     table {
         width: 100%;
         max-width: 100%;
         box-shadow: none !important;
-        break-inside: avoid-page;
-        page-break-inside: avoid;
     }
 
     tr,
     th,
     td {
-        break-inside: avoid-page;
-        page-break-inside: avoid;
         box-shadow: none !important;
+    }
+
+    .sectionTitleRow {
+        break-after: avoid-page;
+        page-break-after: avoid;
     }
 
     th,
