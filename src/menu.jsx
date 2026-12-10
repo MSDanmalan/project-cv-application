@@ -1,170 +1,213 @@
-import { useState } from "react";
-import PersonalInfo from "./components/info";
+import { useRef, useState } from "react";
+import PropTypes from "prop-types";
 
-function Panel({title, children, dropdown, onDisplay}) {
+const formDataPropType = PropTypes.shape({
+    name: PropTypes.string,
+    email: PropTypes.string,
+    tel: PropTypes.string,
+    address: PropTypes.string,
+    schoolName: PropTypes.string,
+    titleOfStudy: PropTypes.string,
+    dateOfStudy: PropTypes.string,
+    companyName: PropTypes.string,
+    positionTitle: PropTypes.string,
+    workDuration: PropTypes.string,
+    jobResponsibilities: PropTypes.string,
+});
+
+function Panel({ id, title, children, expanded, onToggle, autoFocus }) {
+    const contentId = `${id}-content`;
+
     return (
-        <>
-            <div className="menuItem" onClick={onDisplay}>
-                <div>{title}</div>
-                <svg className="dropdownIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><title>expand</title><path fill="currentColor" d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" /></svg>
-            </div>
-            {dropdown && children}
-        </>
-    )
+        <section className="editorSection">
+            <h2 className="editorSectionHeading">
+                <button
+                    type="button"
+                    className="menuItem"
+                    aria-expanded={expanded}
+                    aria-controls={contentId}
+                    onClick={onToggle}
+                    autoFocus={autoFocus}
+                >
+                    <span>{title}</span>
+                    <svg className="dropdownIcon" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                        <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" />
+                    </svg>
+                </button>
+            </h2>
+            {expanded && <div id={contentId}>{children}</div>}
+        </section>
+    );
 }
+Panel.propTypes = {
+    id: PropTypes.string.isRequired,
+    title: PropTypes.string.isRequired,
+    children: PropTypes.node,
+    expanded: PropTypes.bool.isRequired,
+    onToggle: PropTypes.func.isRequired,
+    autoFocus: PropTypes.bool,
+};
 
-function PersonalInfodropdown({ formData, setFormData, handleSubmit }) {
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData((prevData) => ({
-            ...prevData,
-            [name]: value
-        }));
+function PersonalInfoForm({ formData, setFormData, onDone }) {
+    const handleChange = (event) => {
+        const { name, value } = event.target;
+        setFormData((previous) => ({ ...previous, [name]: value }));
     };
 
     return (
-        <form onSubmit={handleSubmit} className="dropdownForm">
-            <legend>Personal Info:</legend>
-            <div>
-                <label htmlFor="name"></label>
-                <input 
-                    type="text" 
-                    id="name" 
-                    name="name" 
-                    placeholder="Name:"
-                    value={formData.name}
-                    onChange={handleChange}
-                />
-            </div>
-            <div>
-                <label htmlFor="email"></label>
-                <input 
-                    type="email" 
-                    id="email" 
-                    name="email" 
-                    placeholder="Email:"
-                    value={formData.email}
-                    onChange={handleChange}
-                />
-            </div>
-            <div>
-                <label htmlFor="tel"></label>
-                <input 
-                    type="tel" 
-                    id="tel" 
-                    name="tel" 
-                    placeholder="Tel"
-                    value={formData.tel}
-                    onChange={handleChange}
-                />
-            </div>
-            <div>
-                <label htmlFor="address"></label>
-                <input 
-                    type="text" 
-                    id="address" 
-                    name="address" 
-                    placeholder="Address:"
-                    value={formData.address}
-                    onChange={handleChange}
-                />
-            </div>
-            <button type="submit" className="submitFormButton">Save</button>
+        <form onSubmit={(event) => { event.preventDefault(); onDone(); }} className="dropdownForm">
+            <fieldset className="dropdownFields">
+                <legend>Personal information</legend>
+                <label htmlFor="name">Name</label>
+                <input type="text" id="name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} />
+
+                <label htmlFor="email">Email</label>
+                <input type="email" id="email" name="email" autoComplete="email" value={formData.email} onChange={handleChange} />
+
+                <label htmlFor="tel">Phone</label>
+                <input type="tel" id="tel" name="tel" autoComplete="tel" value={formData.tel} onChange={handleChange} />
+
+                <label htmlFor="address">Address</label>
+                <input type="text" id="address" name="address" autoComplete="street-address" value={formData.address} onChange={handleChange} />
+            </fieldset>
+            <button type="submit" className="submitFormButton">Done</button>
         </form>
     );
 }
+PersonalInfoForm.propTypes = {
+    formData: formDataPropType.isRequired,
+    setFormData: PropTypes.func.isRequired,
+    onDone: PropTypes.func.isRequired,
+};
 
-function EducationDropdown({ formData, setFormData, handleSubmit }) {
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData((prevData) => ({
-            ...prevData,
-            [name]: value
-        }));
+function EducationForm({ formData, setFormData, onDone }) {
+    const handleChange = (event) => {
+        const { name, value } = event.target;
+        setFormData((previous) => ({ ...previous, [name]: value }));
     };
 
     return (
-        <form onSubmit={handleSubmit} className="dropdownForm">
-            <legend>Education:</legend>
-            <div>
-                <label htmlFor="schoolName"></label>
-                <input type="text" id="schoolName" name="schoolName" placeholder="School Name:" value={formData.schoolName} onChange={handleChange}/>
-            </div>
-            <div>
-                <label htmlFor="titleOfStudy"></label>
-                <input type="text" id="titleOfStudy" name="titleOfStudy" placeholder="Title of study:" value={formData.titleOfStudy} onChange={handleChange}/>
-            </div>
-            <div>
-                <label htmlFor="date"></label>
-                <input type="date" id="dateOfStudy" name="dateOfStudy" placeholder="Duration" value={formData.dateOfStudy} onChange={handleChange}/>
-            </div>
-            <button className="submitFormButton">Save</button>
-        </form>
-    )
-}
+        <form onSubmit={(event) => { event.preventDefault(); onDone(); }} className="dropdownForm">
+            <fieldset className="dropdownFields">
+                <legend>Education details</legend>
+                <label htmlFor="schoolName">School name</label>
+                <input type="text" id="schoolName" name="schoolName" autoComplete="organization" value={formData.schoolName} onChange={handleChange} />
 
-function ExperienceDropdown({ formData, setFormData, handleSubmit }) {
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData((prevData) => ({
-            ...prevData,
-            [name]: value
-        }));
+                <label htmlFor="titleOfStudy">Title of study</label>
+                <input type="text" id="titleOfStudy" name="titleOfStudy" value={formData.titleOfStudy} onChange={handleChange} />
+
+                <label htmlFor="dateOfStudy">Study date</label>
+                <input type="date" id="dateOfStudy" name="dateOfStudy" value={formData.dateOfStudy} onChange={handleChange} />
+            </fieldset>
+            <button type="submit" className="submitFormButton">Done</button>
+        </form>
+    );
+}
+EducationForm.propTypes = {
+    formData: formDataPropType.isRequired,
+    setFormData: PropTypes.func.isRequired,
+    onDone: PropTypes.func.isRequired,
+};
+
+function ExperienceForm({ formData, setFormData, onDone }) {
+    const handleChange = (event) => {
+        const { name, value } = event.target;
+        setFormData((previous) => ({ ...previous, [name]: value }));
     };
 
     return (
-        <form onSubmit={handleSubmit} className="dropdownForm">
-            <legend>Experience:</legend>
-            <div>
-                <label htmlFor="companyName"></label>
-                <input type="text" id="companyName" name="companyName" placeholder="Company Name:" value={formData.companyName} onChange={handleChange}/>
-            </div>
-            <div>
-                <label htmlFor="positionTitle"></label>
-                <input type="text" id="positionTitle" name="positionTitle" placeholder="Position Title:" value={formData.positionTitle} onChange={handleChange}/>
-            </div>
-            <div>
-                <label htmlFor="date"></label>
-                <input type="date" id="workDuration" name="workDuration" placeholder="Duration" value={formData.workDuration} onChange={handleChange}/>
-            </div>
-            <div>
-                <label htmlFor="jobResponsibilities"></label>
-                <input type="text" id="jobResponsibilities" name="jobResponsibilities" placeholder="Job Responsibilities" value={formData.jobResponsibilities} onChange={handleChange}/>
-            </div>
-            <button className="submitFormButton">Save</button>
-        </form>
-    )
-}
+        <form onSubmit={(event) => { event.preventDefault(); onDone(); }} className="dropdownForm">
+            <fieldset className="dropdownFields">
+                <legend>Experience details</legend>
+                <label htmlFor="companyName">Company name</label>
+                <input type="text" id="companyName" name="companyName" autoComplete="organization" value={formData.companyName} onChange={handleChange} />
 
-export default function Menu({formData, setFormData, handleSubmit}) {
-    const [activeDropdown, setdropdown] = useState(0);
+                <label htmlFor="positionTitle">Position title</label>
+                <input type="text" id="positionTitle" name="positionTitle" value={formData.positionTitle} onChange={handleChange} />
+
+                <label htmlFor="workDuration">Work date</label>
+                <input type="date" id="workDuration" name="workDuration" value={formData.workDuration} onChange={handleChange} />
+
+                <label htmlFor="jobResponsibilities">Responsibilities</label>
+                <textarea id="jobResponsibilities" name="jobResponsibilities" rows={4} value={formData.jobResponsibilities} onChange={handleChange} />
+            </fieldset>
+            <button type="submit" className="submitFormButton">Done</button>
+        </form>
+    );
+}
+ExperienceForm.propTypes = {
+    formData: formDataPropType.isRequired,
+    setFormData: PropTypes.func.isRequired,
+    onDone: PropTypes.func.isRequired,
+};
+
+export default function Menu({ formData, setFormData, onClose }) {
+    const [activeDropdown, setActiveDropdown] = useState(null);
+    const drawerRef = useRef(null);
+    const closeSection = () => setActiveDropdown(null);
+
+    const handleKeyDown = (event) => {
+        if (event.key !== "Tab" || !drawerRef.current) return;
+
+        const focusable = drawerRef.current.querySelectorAll(
+            'button:not(:disabled), input:not(:disabled), textarea:not(:disabled)'
+        );
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first?.focus();
+        }
+    };
 
     return (
         <div className="menuContainer">
-            <div className="menu">
-                <Panel 
-                    title='Personal Info' 
-                    dropdown={activeDropdown === 1} 
-                    onDisplay={() => activeDropdown !== 1 ? setdropdown(1): setdropdown(0)}
+            <button type="button" className="overlay" aria-label="Dismiss editor backdrop" onClick={onClose} />
+            <aside
+                ref={drawerRef}
+                id="editor-menu"
+                className="menu"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="editor-title"
+                onKeyDown={handleKeyDown}
+            >
+                <h1 id="editor-title" className="visuallyHidden">CV editor</h1>
+                <Panel
+                    id="personal-info"
+                    title="Personal Info"
+                    expanded={activeDropdown === "personal-info"}
+                    onToggle={() => setActiveDropdown(activeDropdown === "personal-info" ? null : "personal-info")}
+                    autoFocus
                 >
-                    <PersonalInfodropdown formData={formData} setFormData={setFormData} handleSubmit={handleSubmit}/>
-                </Panel>
-                <Panel 
-                    title='Education' 
-                    dropdown={activeDropdown === 2} 
-                    onDisplay={() => activeDropdown !== 2 ? setdropdown(2): setdropdown(0)}
-                >
-                    <EducationDropdown formData={formData} setFormData={setFormData} handleSubmit={handleSubmit}/>
+                    <PersonalInfoForm formData={formData} setFormData={setFormData} onDone={closeSection} />
                 </Panel>
                 <Panel
-                    title='Experience'
-                    dropdown={activeDropdown === 3} 
-                    onDisplay={() => activeDropdown !== 3 ? setdropdown(3): setdropdown(0)}
+                    id="education"
+                    title="Education"
+                    expanded={activeDropdown === "education"}
+                    onToggle={() => setActiveDropdown(activeDropdown === "education" ? null : "education")}
                 >
-                    <ExperienceDropdown formData={formData} setFormData={setFormData} handleSubmit={handleSubmit}/>
+                    <EducationForm formData={formData} setFormData={setFormData} onDone={closeSection} />
                 </Panel>
-            </div>
-            <div className="overlay"></div>
+                <Panel
+                    id="experience"
+                    title="Experience"
+                    expanded={activeDropdown === "experience"}
+                    onToggle={() => setActiveDropdown(activeDropdown === "experience" ? null : "experience")}
+                >
+                    <ExperienceForm formData={formData} setFormData={setFormData} onDone={closeSection} />
+                </Panel>
+            </aside>
         </div>
-    )
+    );
 }
+Menu.propTypes = {
+    formData: formDataPropType.isRequired,
+    setFormData: PropTypes.func.isRequired,
+    onClose: PropTypes.func.isRequired,
+};
