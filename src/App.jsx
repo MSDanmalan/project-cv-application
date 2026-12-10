@@ -7,8 +7,13 @@ import './App.css';
 import Menu from "./menu";
 
 function NavBar({ toggleMenu, showMenu, menuButtonRef }) {
+    const handleExportPdf = () => window.print();
+
     return (
         <nav className="navBar" aria-label="Main navigation">
+            <button type="button" className="exportButton" onClick={handleExportPdf}>
+                Export PDF
+            </button>
             <button
                 ref={menuButtonRef}
                 type="button"
