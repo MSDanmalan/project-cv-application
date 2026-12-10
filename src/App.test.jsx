@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
 function renderApp() {
@@ -13,6 +13,7 @@ function renderApp() {
 }
 
 afterEach(() => {
+    vi.restoreAllMocks();
     document.body.style.overflow = "";
 });
 
@@ -28,6 +29,16 @@ async function openSection(user, title) {
 }
 
 describe("CV editor integration", () => {
+    it("calls the browser print dialog when Export PDF is clicked", async () => {
+        const user = userEvent.setup();
+        const printSpy = vi.spyOn(window, "print").mockImplementation(() => {});
+        renderApp();
+
+        await user.click(screen.getByRole("button", { name: "Export PDF" }));
+
+        expect(printSpy).toHaveBeenCalledOnce();
+    });
+
     it("updates the personal information preview as fields change", async () => {
         const user = userEvent.setup();
         renderApp();
