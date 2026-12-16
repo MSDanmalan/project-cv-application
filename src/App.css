@@ -131,6 +131,17 @@ th {
     letter-spacing: 0.06em;
 }
 
+.saveStatus {
+    position: absolute;
+    right: 4.25rem;
+    max-width: 28%;
+    overflow: hidden;
+    color: #e0e8d9;
+    font-size: 0.75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .exportButton {
     position: absolute;
     left: 1rem;
@@ -264,6 +275,25 @@ th {
     font-weight: 700;
 }
 
+.entryFields {
+    display: grid;
+    gap: 0.45rem;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid #d9dfd4;
+    border-radius: 0.45rem;
+}
+
+.entryFields legend {
+    padding: 0 0.25rem;
+}
+
+.emptyEditorMessage {
+    margin: 0;
+    color: #596453;
+    font-size: 0.9rem;
+}
+
 .dropdownFields label {
     margin-top: 0.35rem;
     color: #30382e;
@@ -287,6 +317,49 @@ th {
 .dropdownFields textarea {
     min-height: 7rem;
     resize: vertical;
+}
+
+.checkboxLabel {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.dropdownFields .checkboxLabel input {
+    width: 1.1rem;
+    min-height: 1.1rem;
+    margin: 0;
+    accent-color: #315c34;
+}
+
+.addEntryButton,
+.removeEntryButton {
+    min-height: 2.5rem;
+    padding: 0.5rem 0.8rem;
+    border: 1px solid #315c34;
+    border-radius: 0.4rem;
+    color: #244927;
+    background: #fff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.addEntryButton {
+    justify-self: start;
+}
+
+.removeEntryButton {
+    justify-self: end;
+    border-color: #8d4747;
+    color: #7b2929;
+}
+
+.addEntryButton:hover {
+    background: #f1f4ec;
+}
+
+.removeEntryButton:hover {
+    background: #fbefef;
 }
 
 .submitFormButton {
@@ -374,6 +447,10 @@ th {
     .menuContainer,
     .menu,
     .overlay {
+        display: none !important;
+    }
+
+    .emptyStateRow {
         display: none !important;
     }
 

@@ -1,8 +1,13 @@
 import { StrictMode } from "react";
+import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { createEmptyCvDocument, createEducationEntry } from "./model/cv";
+import { CV_STORAGE_KEY } from "./model/cv-storage";
+
+const appStyles = readFileSync("src/App.css", "utf8");
 
 function renderApp() {
     return render(
@@ -15,6 +20,7 @@ function renderApp() {
 afterEach(() => {
     vi.restoreAllMocks();
     document.body.style.overflow = "";
+    window.localStorage.clear();
 });
 
 async function openEditor(user) {
@@ -28,7 +34,62 @@ async function openSection(user, title) {
     return trigger;
 }
 
+function getEntryGroup(title, index = 1) {
+    return screen.getByRole("group", { name: `${title} entry ${index}` });
+}
+
 describe("CV editor integration", () => {
+    it("restores a saved document and preserves its entry IDs on subsequent edits", async () => {
+        const user = userEvent.setup();
+        const savedDocument = createEmptyCvDocument();
+        const education = { ...createEducationEntry(), institution: "Restored University" };
+        savedDocument.education.push(education);
+        window.localStorage.setItem(CV_STORAGE_KEY, JSON.stringify(savedDocument));
+        const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+
+        renderApp();
+
+        expect(screen.getByText("Restored University")).toBeInTheDocument();
+        expect(screen.getByRole("status")).toHaveTextContent("Saved");
+        expect(setItemSpy).not.toHaveBeenCalled();
+        await openEditor(user);
+        await openSection(user, "Education");
+        const entry = getEntryGroup("Education");
+        expect(within(entry).getByLabelText("Institution")).toHaveValue("Restored University");
+        await user.type(within(entry).getByLabelText("Institution"), " Updated");
+
+        expect(setItemSpy).toHaveBeenCalled();
+        expect(JSON.parse(window.localStorage.getItem(CV_STORAGE_KEY)).education[0].id).toBe(education.id);
+    });
+
+    it("saves document edits automatically and reports a successful save", async () => {
+        const user = userEvent.setup();
+        renderApp();
+
+        await openEditor(user);
+        await openSection(user, "Personal Info");
+        await user.type(screen.getByLabelText("Name"), "Ada Lovelace");
+
+        expect(screen.getByRole("heading", { name: "Ada Lovelace" })).toBeInTheDocument();
+        expect(JSON.parse(window.localStorage.getItem(CV_STORAGE_KEY)).personalInfo.fullName).toBe("Ada Lovelace");
+        expect(screen.getByRole("status")).toHaveTextContent("Saved");
+    });
+
+    it("remains usable and reports a failure when localStorage cannot save", async () => {
+        const user = userEvent.setup();
+        vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+            throw new Error("storage is unavailable");
+        });
+        renderApp();
+
+        await openEditor(user);
+        await openSection(user, "Personal Info");
+        await user.type(screen.getByLabelText("Name"), "Grace Hopper");
+
+        expect(screen.getByRole("heading", { name: "Grace Hopper" })).toBeInTheDocument();
+        expect(screen.getByRole("status")).toHaveTextContent("Save failed");
+    });
+
     it("calls the browser print dialog when Export PDF is clicked", async () => {
         const user = userEvent.setup();
         const printSpy = vi.spyOn(window, "print").mockImplementation(() => {});
@@ -39,7 +100,7 @@ describe("CV editor integration", () => {
         expect(printSpy).toHaveBeenCalledOnce();
     });
 
-    it("updates the personal information preview as fields change", async () => {
+    it("updates personal information and contact links in the preview", async () => {
         const user = userEvent.setup();
         renderApp();
 
@@ -49,44 +110,209 @@ describe("CV editor integration", () => {
         await user.type(screen.getByLabelText("Email"), "ada@example.com");
         await user.type(screen.getByLabelText("Phone"), "+1 555 0100");
         await user.type(screen.getByLabelText("Address"), "London");
+        await user.type(screen.getByLabelText("Website"), "https://ada.example");
 
         expect(screen.getByRole("heading", { name: "Ada Lovelace" })).toBeInTheDocument();
         expect(screen.getByText("ada@example.com")).toBeInTheDocument();
         expect(screen.getByText("+1 555 0100")).toBeInTheDocument();
         expect(screen.getByText("London")).toBeInTheDocument();
+        expect(screen.getByText("Website: https://ada.example")).toBeInTheDocument();
     });
 
-    it("updates the education preview immediately", async () => {
+    it("does not show sample personal information for a blank document", () => {
+        renderApp();
+
+        expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+        expect(screen.queryByText("Ibrahim Khalil")).not.toBeInTheDocument();
+        expect(screen.queryByText("ibrahimKhalil@gmail.com")).not.toBeInTheDocument();
+        expect(screen.queryByText("+234 902 374 7483")).not.toBeInTheDocument();
+        expect(screen.queryByText("Kano, Nigeria")).not.toBeInTheDocument();
+    });
+
+    it("shows only populated personal information fields", async () => {
+        const user = userEvent.setup();
+        renderApp();
+
+        await openEditor(user);
+        await openSection(user, "Personal Info");
+        await user.type(screen.getByLabelText("Email"), "ada@example.com");
+        await user.type(screen.getByLabelText("Website"), "https://ada.example");
+
+        const header = screen.getByRole("banner");
+        expect(header).toHaveTextContent("ada@example.com");
+        expect(header).toHaveTextContent("Website: https://ada.example");
+        expect(header.querySelector("h1")).not.toBeInTheDocument();
+        expect(header.querySelector(".tel")).not.toBeInTheDocument();
+        expect(header.querySelector(".address")).not.toBeInTheDocument();
+        expect(header).not.toHaveTextContent("Ibrahim Khalil");
+        expect(header).not.toHaveTextContent("ibrahimKhalil@gmail.com");
+    });
+
+    it("updates the professional summary preview immediately", async () => {
+        const user = userEvent.setup();
+        renderApp();
+
+        await openEditor(user);
+        await openSection(user, "Professional Summary");
+        await user.type(screen.getByLabelText("Summary"), "Product-minded engineer with accessible design experience.");
+
+        const summaryTable = screen.getByRole("table", { name: "Professional Summary" });
+        expect(summaryTable).toHaveTextContent("Product-minded engineer with accessible design experience.");
+    });
+
+    it("adds, edits, previews, and removes multiple education entries", async () => {
         const user = userEvent.setup();
         renderApp();
 
         await openEditor(user);
         await openSection(user, "Education");
-        await user.type(screen.getByLabelText("School name"), "Northwestern University");
-        await user.type(screen.getByLabelText("Title of study"), "Economics");
-        fireEvent.change(screen.getByLabelText("Study date"), { target: { value: "2020-05-15" } });
+        await user.click(screen.getByRole("button", { name: "Add education entry" }));
+
+        const firstEntry = getEntryGroup("Education", 1);
+        await user.type(within(firstEntry).getByLabelText("Institution"), "Northwestern University");
+        await user.type(within(firstEntry).getByLabelText("Degree"), "Bachelor of Arts");
+        fireEvent.change(within(firstEntry).getByLabelText("Start date"), { target: { value: "2020-09-01" } });
+        fireEvent.change(within(firstEntry).getByLabelText("End date"), { target: { value: "2024-06-15" } });
+
+        await user.click(screen.getByRole("button", { name: "Add education entry" }));
+        const secondEntry = getEntryGroup("Education", 2);
+        await user.type(within(secondEntry).getByLabelText("Institution"), "City College");
+        await user.type(within(secondEntry).getByLabelText("Field of study"), "Computer Science");
 
         const educationTable = screen.getByRole("table", { name: "Education" });
-        expect(educationTable).toHaveTextContent("Northwestern University");
-        expect(educationTable).toHaveTextContent("Economics");
-        expect(within(educationTable).getByText("2020-05-15")).toBeInTheDocument();
+        expect(within(educationTable).getByText("Northwestern University")).toBeInTheDocument();
+        expect(within(educationTable).getByText("Bachelor of Arts")).toBeInTheDocument();
+        expect(within(educationTable).getByText("2020-09-01 – 2024-06-15")).toBeInTheDocument();
+        expect(within(educationTable).getByText("City College")).toBeInTheDocument();
+        expect(within(educationTable).getByText("Computer Science")).toBeInTheDocument();
+
+        await user.click(within(firstEntry).getByRole("button", { name: "Remove education entry 1" }));
+
+        expect(within(educationTable).queryByText("Northwestern University")).not.toBeInTheDocument();
+        expect(within(educationTable).getByText("City College")).toBeInTheDocument();
     });
 
-    it("updates the experience preview immediately", async () => {
+    it("adds, edits, previews, and removes multiple work-experience entries", async () => {
         const user = userEvent.setup();
         renderApp();
 
         await openEditor(user);
-        await openSection(user, "Experience");
-        await user.type(screen.getByLabelText("Company name"), "Example Labs");
-        await user.type(screen.getByLabelText("Position title"), "Frontend Engineer");
-        fireEvent.change(screen.getByLabelText("Work date"), { target: { value: "2024-02-01" } });
-        await user.type(screen.getByLabelText("Responsibilities"), "Built accessible interfaces");
+        await openSection(user, "Work Experience");
+        await user.click(screen.getByRole("button", { name: "Add work experience entry" }));
 
-        const experienceTable = screen.getByRole("table", { name: "Experience" });
-        expect(within(experienceTable).getByText("Frontend Engineer, Example Labs")).toBeInTheDocument();
-        expect(within(experienceTable).getByText("2024-02-01")).toBeInTheDocument();
-        expect(within(experienceTable).getByText("Built accessible interfaces")).toBeInTheDocument();
+        const firstEntry = getEntryGroup("Work Experience", 1);
+        await user.type(within(firstEntry).getByLabelText("Company"), "Example Labs");
+        await user.type(within(firstEntry).getByLabelText("Job title"), "Frontend Engineer");
+        fireEvent.change(within(firstEntry).getByLabelText("Start date"), { target: { value: "2022-01-01" } });
+        await user.click(within(firstEntry).getByLabelText("Current role"));
+        await user.type(within(firstEntry).getByLabelText("Responsibilities"), "Built accessible interfaces\nMentored teammates");
+
+        await user.click(screen.getByRole("button", { name: "Add work experience entry" }));
+        const secondEntry = getEntryGroup("Work Experience", 2);
+        await user.type(within(secondEntry).getByLabelText("Company"), "North Star Inc.");
+        await user.type(within(secondEntry).getByLabelText("Job title"), "Staff Engineer");
+        fireEvent.change(within(secondEntry).getByLabelText("End date"), { target: { value: "2025-03-01" } });
+
+        const workTable = screen.getByRole("table", { name: "Experience" });
+        expect(within(workTable).getByText("Frontend Engineer, Example Labs")).toBeInTheDocument();
+        expect(within(workTable).getByText("2022-01-01 – Present")).toBeInTheDocument();
+        expect(within(workTable).getByText(/Built accessible interfaces/)).toHaveTextContent(/Built accessible interfaces\s+Mentored teammates/);
+        expect(within(workTable).getByText("Staff Engineer, North Star Inc.")).toBeInTheDocument();
+        expect(within(workTable).getByText("2025-03-01")).toBeInTheDocument();
+
+        await user.click(within(firstEntry).getByRole("button", { name: "Remove work experience entry 1" }));
+
+        expect(within(workTable).queryByText("Example Labs")).not.toBeInTheDocument();
+        expect(within(workTable).getByText("Staff Engineer, North Star Inc.")).toBeInTheDocument();
+    });
+
+    it("adds, edits, previews, and removes skills", async () => {
+        const user = userEvent.setup();
+        renderApp();
+
+        await openEditor(user);
+        await openSection(user, "Skills");
+        await user.click(screen.getByRole("button", { name: "Add skill" }));
+        const skill = getEntryGroup("Skills", 1);
+        await user.type(within(skill).getByLabelText("Skill"), "JavaScript");
+        await user.type(within(skill).getByLabelText("Category"), "Programming");
+        await user.click(screen.getByRole("button", { name: "Add skill" }));
+        const secondSkill = getEntryGroup("Skills", 2);
+        await user.type(within(secondSkill).getByLabelText("Skill"), "Accessibility");
+
+        const skillsTable = screen.getByRole("table", { name: "Skills" });
+        expect(within(skillsTable).getByText("JavaScript")).toBeInTheDocument();
+        expect(within(skillsTable).getByText("Programming")).toBeInTheDocument();
+        expect(within(skillsTable).getByText("Accessibility")).toBeInTheDocument();
+
+        await user.click(within(skill).getByRole("button", { name: "Remove skill 1" }));
+        expect(within(skillsTable).queryByText("JavaScript")).not.toBeInTheDocument();
+        expect(within(skillsTable).getByText("Accessibility")).toBeInTheDocument();
+    });
+
+    it("adds, edits, previews, and removes projects with technologies and dates", async () => {
+        const user = userEvent.setup();
+        renderApp();
+
+        await openEditor(user);
+        await openSection(user, "Projects");
+        await user.click(screen.getByRole("button", { name: "Add project" }));
+        const project = getEntryGroup("Projects", 1);
+        await user.type(within(project).getByLabelText("Project name"), "CV Builder");
+        await user.type(within(project).getByLabelText("Role"), "Developer");
+        await user.type(within(project).getByLabelText("Description"), "Built a responsive CV editor");
+        await user.type(within(project).getByLabelText("Technologies (comma-separated)"), "React, Vite");
+        fireEvent.change(within(project).getByLabelText("Start date"), { target: { value: "2025-01-01" } });
+
+        const projectsTable = screen.getByRole("table", { name: "Projects" });
+        expect(within(projectsTable).getByText("CV Builder · Developer")).toBeInTheDocument();
+        expect(within(projectsTable).getByText("Built a responsive CV editor")).toBeInTheDocument();
+        expect(within(projectsTable).getByText("React, Vite")).toBeInTheDocument();
+        expect(within(projectsTable).getByText("2025-01-01")).toBeInTheDocument();
+
+        await user.click(within(project).getByRole("button", { name: "Remove project 1" }));
+        expect(within(projectsTable).getByText("No projects added yet.")).toBeInTheDocument();
+    });
+
+    it("adds, edits, previews, and removes certifications", async () => {
+        const user = userEvent.setup();
+        renderApp();
+
+        await openEditor(user);
+        await openSection(user, "Certifications");
+        await user.click(screen.getByRole("button", { name: "Add certification" }));
+        const certification = getEntryGroup("Certifications", 1);
+        await user.type(within(certification).getByLabelText("Certification name"), "Cloud Practitioner");
+        await user.type(within(certification).getByLabelText("Issuing organization"), "Example Cloud");
+        fireEvent.change(within(certification).getByLabelText("Issue date"), { target: { value: "2024-05-01" } });
+        await user.type(within(certification).getByLabelText("Credential ID"), "ABC-123");
+
+        const certificationsTable = screen.getByRole("table", { name: "Certifications" });
+        expect(within(certificationsTable).getByText("Cloud Practitioner")).toBeInTheDocument();
+        expect(within(certificationsTable).getByText("Example Cloud")).toBeInTheDocument();
+        expect(within(certificationsTable).getByText("2024-05-01")).toBeInTheDocument();
+        expect(within(certificationsTable).getByText("Credential ID: ABC-123")).toBeInTheDocument();
+
+        await user.click(within(certification).getByRole("button", { name: "Remove certification 1" }));
+        expect(within(certificationsTable).getByText("No certifications added yet.")).toBeInTheDocument();
+    });
+
+    it("adds, edits, previews, and removes languages", async () => {
+        const user = userEvent.setup();
+        renderApp();
+
+        await openEditor(user);
+        await openSection(user, "Languages");
+        await user.click(screen.getByRole("button", { name: "Add language" }));
+        const language = getEntryGroup("Languages", 1);
+        await user.type(within(language).getByLabelText("Language"), "Spanish");
+        await user.type(within(language).getByLabelText("Proficiency"), "Conversational");
+
+        const languagesTable = screen.getByRole("table", { name: "Languages" });
+        expect(within(languagesTable).getByText("Spanish · Conversational")).toBeInTheDocument();
+
+        await user.click(within(language).getByRole("button", { name: "Remove language 1" }));
+        expect(within(languagesTable).getByText("No languages added yet.")).toBeInTheDocument();
     });
 
     it("preserves data across independent section updates", async () => {
@@ -95,11 +321,13 @@ describe("CV editor integration", () => {
 
         await openEditor(user);
         await openSection(user, "Education");
-        await user.type(screen.getByLabelText("School name"), "State University");
+        await user.click(screen.getByRole("button", { name: "Add education entry" }));
+        await user.type(within(getEntryGroup("Education")).getByLabelText("Institution"), "State University");
         await user.click(screen.getByRole("button", { name: "Done" }));
 
-        await openSection(user, "Experience");
-        await user.type(screen.getByLabelText("Company name"), "North Star Inc.");
+        await openSection(user, "Work Experience");
+        await user.click(screen.getByRole("button", { name: "Add work experience entry" }));
+        await user.type(within(getEntryGroup("Work Experience")).getByLabelText("Company"), "North Star Inc.");
         await user.click(screen.getByRole("button", { name: "Done" }));
 
         await openSection(user, "Personal Info");
@@ -110,13 +338,82 @@ describe("CV editor integration", () => {
         expect(screen.getByRole("table", { name: "Experience" })).toHaveTextContent("North Star Inc.");
     });
 
+    it("keeps a newly added blank entry editable without showing it in the preview", async () => {
+        const user = userEvent.setup();
+        renderApp();
+
+        await openEditor(user);
+        await openSection(user, "Education");
+        await user.click(screen.getByRole("button", { name: "Add education entry" }));
+
+        expect(getEntryGroup("Education")).toBeInTheDocument();
+        expect(screen.getByRole("table", { name: "Education" })).toHaveTextContent("No education details added yet.");
+    });
+
+    it("shows empty states for every section and renders partial entries without empty date headers", async () => {
+        const user = userEvent.setup();
+        renderApp();
+
+        expect(screen.getByRole("table", { name: "Professional Summary" })).toHaveTextContent("No professional summary added yet.");
+        expect(screen.getByRole("table", { name: "Education" })).toHaveTextContent("No education details added yet.");
+        expect(screen.getByRole("table", { name: "Experience" })).toHaveTextContent("No experience details added yet.");
+        expect(screen.getByRole("table", { name: "Skills" })).toHaveTextContent("No skills added yet.");
+        expect(screen.getByRole("table", { name: "Projects" })).toHaveTextContent("No projects added yet.");
+        expect(screen.getByRole("table", { name: "Certifications" })).toHaveTextContent("No certifications added yet.");
+        expect(screen.getByRole("table", { name: "Languages" })).toHaveTextContent("No languages added yet.");
+
+        await openEditor(user);
+        await openSection(user, "Education");
+        await user.click(screen.getByRole("button", { name: "Add education entry" }));
+        const education = getEntryGroup("Education");
+        await user.type(within(education).getByLabelText("Field of study"), "Computer Science");
+
+        await openSection(user, "Work Experience");
+        await user.click(screen.getByRole("button", { name: "Add work experience entry" }));
+        const experience = getEntryGroup("Work Experience");
+        await user.type(within(experience).getByLabelText("Responsibilities"), "Supported the engineering team");
+
+        const educationTable = screen.getByRole("table", { name: "Education" });
+        const experienceTable = screen.getByRole("table", { name: "Experience" });
+        expect(within(educationTable).getByText("Computer Science")).toBeInTheDocument();
+        expect(within(educationTable).queryByRole("rowheader")).not.toBeInTheDocument();
+        expect(within(experienceTable).getByText("Supported the engineering team")).toBeInTheDocument();
+        expect(within(experienceTable).queryByRole("rowheader")).not.toBeInTheDocument();
+        expect(within(educationTable).queryByText("No education details added yet.")).not.toBeInTheDocument();
+        expect(within(experienceTable).queryByText("No experience details added yet.")).not.toBeInTheDocument();
+    });
+
+    it("keeps empty-state messages on screen but hides their rows in print", async () => {
+        const user = userEvent.setup();
+        renderApp();
+
+        const educationTable = screen.getByRole("table", { name: "Education" });
+        const emptyMessage = within(educationTable).getByText("No education details added yet.");
+        expect(emptyMessage).toBeVisible();
+        expect(emptyMessage.closest("tr")).toHaveClass("emptyStateRow");
+
+        const printStyles = appStyles.slice(appStyles.indexOf("@media print"));
+        expect(printStyles).toMatch(/\.emptyStateRow\s*\{\s*display:\s*none\s*!important;\s*\}/);
+
+        await openEditor(user);
+        await openSection(user, "Education");
+        await user.click(screen.getByRole("button", { name: "Add education entry" }));
+        await user.type(within(getEntryGroup("Education")).getByLabelText("Institution"), "Partial University");
+
+        const partialEntry = within(educationTable).getByText("Partial University");
+        expect(partialEntry).toBeInTheDocument();
+        expect(partialEntry.closest("tr")).not.toHaveClass("emptyStateRow");
+        expect(within(educationTable).queryByText("No education details added yet.")).not.toBeInTheDocument();
+    });
+
     it("Done collapses the active section without losing values", async () => {
         const user = userEvent.setup();
         renderApp();
 
         await openEditor(user);
         const educationTrigger = await openSection(user, "Education");
-        await user.type(screen.getByLabelText("School name"), "City College");
+        await user.click(screen.getByRole("button", { name: "Add education entry" }));
+        await user.type(within(getEntryGroup("Education")).getByLabelText("Institution"), "City College");
         await user.click(screen.getByRole("button", { name: "Done" }));
 
         expect(educationTrigger).toHaveAttribute("aria-expanded", "false");
@@ -124,7 +421,7 @@ describe("CV editor integration", () => {
         expect(screen.getByRole("table", { name: "Education" })).toHaveTextContent("City College");
 
         await user.click(educationTrigger);
-        expect(screen.getByLabelText("School name")).toHaveValue("City College");
+        expect(within(getEntryGroup("Education")).getByLabelText("Institution")).toHaveValue("City College");
     });
 
     it("Escape closes the editor, restores focus, and unlocks page scrolling", async () => {
@@ -181,19 +478,21 @@ describe("CV editor integration", () => {
         expect(personalInfoTrigger).toHaveFocus();
 
         await user.tab();
+        expect(screen.getByRole("button", { name: "Professional Summary" })).toHaveFocus();
+        await user.tab();
         const educationTrigger = screen.getByRole("button", { name: "Education" });
         expect(educationTrigger).toHaveFocus();
 
         await user.keyboard("{Enter}");
         expect(educationTrigger).toHaveAttribute("aria-expanded", "true");
-        expect(screen.getByLabelText("School name")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Add education entry" })).toBeInTheDocument();
         expect(educationTrigger).toHaveFocus();
         expect(screen.getByRole("dialog", { name: "CV editor" })).toBeInTheDocument();
         expect(document.body).toHaveStyle({ overflow: "hidden" });
 
         await user.keyboard("{Enter}");
         expect(educationTrigger).toHaveAttribute("aria-expanded", "false");
-        expect(screen.queryByLabelText("School name")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Add education entry" })).not.toBeInTheDocument();
         expect(educationTrigger).toHaveFocus();
         expect(document.body).toHaveStyle({ overflow: "hidden" });
 
@@ -201,28 +500,5 @@ describe("CV editor integration", () => {
         expect(screen.queryByRole("dialog", { name: "CV editor" })).not.toBeInTheDocument();
         expect(document.body).not.toHaveStyle({ overflow: "hidden" });
         expect(screen.getByRole("button", { name: "Open CV editor" })).toHaveFocus();
-    });
-
-    it("shows empty states and readable partial entries without date row headers", async () => {
-        const user = userEvent.setup();
-        renderApp();
-
-        const educationTable = screen.getByRole("table", { name: "Education" });
-        const experienceTable = screen.getByRole("table", { name: "Experience" });
-        expect(within(educationTable).getByText("No education details added yet.")).toBeInTheDocument();
-        expect(within(experienceTable).getByText("No experience details added yet.")).toBeInTheDocument();
-
-        await openEditor(user);
-        await openSection(user, "Education");
-        await user.type(screen.getByLabelText("Title of study"), "Computer Science");
-        await openSection(user, "Experience");
-        await user.type(screen.getByLabelText("Responsibilities"), "Supported the engineering team");
-
-        expect(within(educationTable).getByText("Computer Science")).toBeInTheDocument();
-        expect(within(educationTable).queryByRole("rowheader")).not.toBeInTheDocument();
-        expect(within(experienceTable).getByText("Supported the engineering team")).toBeInTheDocument();
-        expect(within(experienceTable).queryByRole("rowheader")).not.toBeInTheDocument();
-        expect(within(educationTable).queryByText("No education details added yet.")).not.toBeInTheDocument();
-        expect(within(experienceTable).queryByText("No experience details added yet.")).not.toBeInTheDocument();
     });
 });
