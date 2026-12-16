@@ -1,18 +1,35 @@
 import { useRef, useState } from "react";
 import PropTypes from "prop-types";
+import {
+    createCertificationEntry,
+    createEducationEntry,
+    createLanguageEntry,
+    createProjectEntry,
+    createSkillEntry,
+    createWorkExperienceEntry,
+} from "./model/cv";
 
-const formDataPropType = PropTypes.shape({
-    name: PropTypes.string,
-    email: PropTypes.string,
-    tel: PropTypes.string,
-    address: PropTypes.string,
-    schoolName: PropTypes.string,
-    titleOfStudy: PropTypes.string,
-    dateOfStudy: PropTypes.string,
-    companyName: PropTypes.string,
-    positionTitle: PropTypes.string,
-    workDuration: PropTypes.string,
-    jobResponsibilities: PropTypes.string,
+const personalInfoPropType = PropTypes.shape({
+    fullName: PropTypes.string.isRequired,
+    email: PropTypes.string.isRequired,
+    phone: PropTypes.string.isRequired,
+    address: PropTypes.string.isRequired,
+    website: PropTypes.string.isRequired,
+    linkedInUrl: PropTypes.string.isRequired,
+    githubUrl: PropTypes.string.isRequired,
+});
+
+const entryPropType = PropTypes.shape({ id: PropTypes.string.isRequired });
+
+const cvDocumentPropType = PropTypes.shape({
+    personalInfo: personalInfoPropType.isRequired,
+    professionalSummary: PropTypes.string.isRequired,
+    education: PropTypes.arrayOf(entryPropType).isRequired,
+    workExperience: PropTypes.arrayOf(entryPropType).isRequired,
+    skills: PropTypes.arrayOf(entryPropType).isRequired,
+    projects: PropTypes.arrayOf(entryPropType).isRequired,
+    certifications: PropTypes.arrayOf(entryPropType).isRequired,
+    languages: PropTypes.arrayOf(entryPropType).isRequired,
 });
 
 function Panel({ id, title, children, expanded, onToggle, autoFocus }) {
@@ -48,100 +65,281 @@ Panel.propTypes = {
     autoFocus: PropTypes.bool,
 };
 
-function PersonalInfoForm({ formData, setFormData, onDone }) {
-    const handleChange = (event) => {
-        const { name, value } = event.target;
-        setFormData((previous) => ({ ...previous, [name]: value }));
+function FormField({ id, label, value, onChange, type = "text", autoComplete }) {
+    return (
+        <>
+            <label htmlFor={id}>{label}</label>
+            <input
+                id={id}
+                name={id}
+                type={type}
+                autoComplete={autoComplete}
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+            />
+        </>
+    );
+}
+FormField.propTypes = {
+    id: PropTypes.string.isRequired,
+    label: PropTypes.string.isRequired,
+    value: PropTypes.string.isRequired,
+    onChange: PropTypes.func.isRequired,
+    type: PropTypes.string,
+    autoComplete: PropTypes.string,
+};
+
+function TextAreaField({ id, label, value, onChange }) {
+    return (
+        <>
+            <label htmlFor={id}>{label}</label>
+            <textarea
+                id={id}
+                name={id}
+                rows={4}
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+            />
+        </>
+    );
+}
+TextAreaField.propTypes = {
+    id: PropTypes.string.isRequired,
+    label: PropTypes.string.isRequired,
+    value: PropTypes.string.isRequired,
+    onChange: PropTypes.func.isRequired,
+};
+
+function DoneButton() {
+    return <button type="submit" className="submitFormButton">Done</button>;
+}
+
+function PersonalInfoForm({ personalInfo, onUpdate, onDone }) {
+    const handleSubmit = (event) => {
+        event.preventDefault();
+        onDone();
     };
 
     return (
-        <form onSubmit={(event) => { event.preventDefault(); onDone(); }} className="dropdownForm">
+        <form onSubmit={handleSubmit} className="dropdownForm">
             <fieldset className="dropdownFields">
                 <legend>Personal information</legend>
-                <label htmlFor="name">Name</label>
-                <input type="text" id="name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} />
-
-                <label htmlFor="email">Email</label>
-                <input type="email" id="email" name="email" autoComplete="email" value={formData.email} onChange={handleChange} />
-
-                <label htmlFor="tel">Phone</label>
-                <input type="tel" id="tel" name="tel" autoComplete="tel" value={formData.tel} onChange={handleChange} />
-
-                <label htmlFor="address">Address</label>
-                <input type="text" id="address" name="address" autoComplete="street-address" value={formData.address} onChange={handleChange} />
+                <FormField id="personal-fullName" label="Name" autoComplete="name" value={personalInfo.fullName} onChange={(value) => onUpdate("fullName", value)} />
+                <FormField id="personal-email" label="Email" type="email" autoComplete="email" value={personalInfo.email} onChange={(value) => onUpdate("email", value)} />
+                <FormField id="personal-phone" label="Phone" type="tel" autoComplete="tel" value={personalInfo.phone} onChange={(value) => onUpdate("phone", value)} />
+                <FormField id="personal-address" label="Address" autoComplete="street-address" value={personalInfo.address} onChange={(value) => onUpdate("address", value)} />
+                <FormField id="personal-website" label="Website" type="url" value={personalInfo.website} onChange={(value) => onUpdate("website", value)} />
+                <FormField id="personal-linkedin" label="LinkedIn URL" type="url" value={personalInfo.linkedInUrl} onChange={(value) => onUpdate("linkedInUrl", value)} />
+                <FormField id="personal-github" label="GitHub URL" type="url" value={personalInfo.githubUrl} onChange={(value) => onUpdate("githubUrl", value)} />
             </fieldset>
-            <button type="submit" className="submitFormButton">Done</button>
+            <DoneButton />
         </form>
     );
 }
 PersonalInfoForm.propTypes = {
-    formData: formDataPropType.isRequired,
-    setFormData: PropTypes.func.isRequired,
+    personalInfo: personalInfoPropType.isRequired,
+    onUpdate: PropTypes.func.isRequired,
     onDone: PropTypes.func.isRequired,
 };
 
-function EducationForm({ formData, setFormData, onDone }) {
-    const handleChange = (event) => {
-        const { name, value } = event.target;
-        setFormData((previous) => ({ ...previous, [name]: value }));
+function SummaryForm({ summary, onUpdate, onDone }) {
+    const handleSubmit = (event) => {
+        event.preventDefault();
+        onDone();
     };
 
     return (
-        <form onSubmit={(event) => { event.preventDefault(); onDone(); }} className="dropdownForm">
+        <form onSubmit={handleSubmit} className="dropdownForm">
             <fieldset className="dropdownFields">
-                <legend>Education details</legend>
-                <label htmlFor="schoolName">School name</label>
-                <input type="text" id="schoolName" name="schoolName" autoComplete="organization" value={formData.schoolName} onChange={handleChange} />
-
-                <label htmlFor="titleOfStudy">Title of study</label>
-                <input type="text" id="titleOfStudy" name="titleOfStudy" value={formData.titleOfStudy} onChange={handleChange} />
-
-                <label htmlFor="dateOfStudy">Study date</label>
-                <input type="date" id="dateOfStudy" name="dateOfStudy" value={formData.dateOfStudy} onChange={handleChange} />
+                <legend>Professional summary</legend>
+                <TextAreaField id="professional-summary" label="Summary" value={summary} onChange={onUpdate} />
             </fieldset>
-            <button type="submit" className="submitFormButton">Done</button>
+            <DoneButton />
         </form>
     );
 }
-EducationForm.propTypes = {
-    formData: formDataPropType.isRequired,
-    setFormData: PropTypes.func.isRequired,
+SummaryForm.propTypes = {
+    summary: PropTypes.string.isRequired,
+    onUpdate: PropTypes.func.isRequired,
     onDone: PropTypes.func.isRequired,
 };
 
-function ExperienceForm({ formData, setFormData, onDone }) {
-    const handleChange = (event) => {
-        const { name, value } = event.target;
-        setFormData((previous) => ({ ...previous, [name]: value }));
+function EntryCollectionForm({
+    title,
+    singular,
+    section,
+    entries,
+    createEntry,
+    onAddEntry,
+    onUpdateEntry,
+    onRemoveEntry,
+    renderFields,
+    onDone,
+}) {
+    const handleSubmit = (event) => {
+        event.preventDefault();
+        onDone();
     };
 
     return (
-        <form onSubmit={(event) => { event.preventDefault(); onDone(); }} className="dropdownForm">
+        <form onSubmit={handleSubmit} className="dropdownForm">
             <fieldset className="dropdownFields">
-                <legend>Experience details</legend>
-                <label htmlFor="companyName">Company name</label>
-                <input type="text" id="companyName" name="companyName" autoComplete="organization" value={formData.companyName} onChange={handleChange} />
-
-                <label htmlFor="positionTitle">Position title</label>
-                <input type="text" id="positionTitle" name="positionTitle" value={formData.positionTitle} onChange={handleChange} />
-
-                <label htmlFor="workDuration">Work date</label>
-                <input type="date" id="workDuration" name="workDuration" value={formData.workDuration} onChange={handleChange} />
-
-                <label htmlFor="jobResponsibilities">Responsibilities</label>
-                <textarea id="jobResponsibilities" name="jobResponsibilities" rows={4} value={formData.jobResponsibilities} onChange={handleChange} />
+                <legend>{title}</legend>
+                {entries.length === 0 && (
+                    <p className="emptyEditorMessage">No {title.toLowerCase()} added yet.</p>
+                )}
+                {entries.map((entry, index) => (
+                    <fieldset className="entryFields" key={entry.id}>
+                        <legend>{title} entry {index + 1}</legend>
+                        {renderFields(entry, (field, value) => onUpdateEntry(section, entry.id, field, value))}
+                        <button
+                            type="button"
+                            className="removeEntryButton"
+                            aria-label={`Remove ${singular} ${index + 1}`}
+                            onClick={() => onRemoveEntry(section, entry.id)}
+                        >
+                            Remove
+                        </button>
+                    </fieldset>
+                ))}
+                <button
+                    type="button"
+                    className="addEntryButton"
+                    onClick={() => onAddEntry(section, createEntry)}
+                >
+                    Add {singular}
+                </button>
             </fieldset>
-            <button type="submit" className="submitFormButton">Done</button>
+            <DoneButton />
         </form>
     );
 }
-ExperienceForm.propTypes = {
-    formData: formDataPropType.isRequired,
-    setFormData: PropTypes.func.isRequired,
+EntryCollectionForm.propTypes = {
+    title: PropTypes.string.isRequired,
+    singular: PropTypes.string.isRequired,
+    section: PropTypes.string.isRequired,
+    entries: PropTypes.arrayOf(entryPropType).isRequired,
+    createEntry: PropTypes.func.isRequired,
+    onAddEntry: PropTypes.func.isRequired,
+    onUpdateEntry: PropTypes.func.isRequired,
+    onRemoveEntry: PropTypes.func.isRequired,
+    renderFields: PropTypes.func.isRequired,
     onDone: PropTypes.func.isRequired,
 };
 
-export default function Menu({ formData, setFormData, onClose }) {
+function makeEntryFieldId(entry, field) {
+    return `${entry.id}-${field}`;
+}
+
+function EducationFields({ entry, update }) {
+    return (
+        <>
+            <FormField id={makeEntryFieldId(entry, "institution")} label="Institution" value={entry.institution} onChange={(value) => update("institution", value)} />
+            <FormField id={makeEntryFieldId(entry, "degree")} label="Degree" value={entry.degree} onChange={(value) => update("degree", value)} />
+            <FormField id={makeEntryFieldId(entry, "fieldOfStudy")} label="Field of study" value={entry.fieldOfStudy} onChange={(value) => update("fieldOfStudy", value)} />
+            <FormField id={makeEntryFieldId(entry, "location")} label="Location" value={entry.location} onChange={(value) => update("location", value)} />
+            <FormField id={makeEntryFieldId(entry, "startDate")} label="Start date" type="date" value={entry.startDate} onChange={(value) => update("startDate", value)} />
+            <FormField id={makeEntryFieldId(entry, "endDate")} label="End date" type="date" value={entry.endDate} onChange={(value) => update("endDate", value)} />
+            <label className="checkboxLabel" htmlFor={makeEntryFieldId(entry, "isCurrent")}>
+                <input id={makeEntryFieldId(entry, "isCurrent")} type="checkbox" checked={entry.isCurrent} onChange={(event) => update("isCurrent", event.target.checked)} />
+                Currently studying here
+            </label>
+        </>
+    );
+}
+EducationFields.propTypes = { entry: PropTypes.object.isRequired, update: PropTypes.func.isRequired };
+
+function WorkExperienceFields({ entry, update }) {
+    return (
+        <>
+            <FormField id={makeEntryFieldId(entry, "company")} label="Company" autoComplete="organization" value={entry.company} onChange={(value) => update("company", value)} />
+            <FormField id={makeEntryFieldId(entry, "jobTitle")} label="Job title" value={entry.jobTitle} onChange={(value) => update("jobTitle", value)} />
+            <FormField id={makeEntryFieldId(entry, "location")} label="Location" value={entry.location} onChange={(value) => update("location", value)} />
+            <FormField id={makeEntryFieldId(entry, "employmentType")} label="Employment type" value={entry.employmentType} onChange={(value) => update("employmentType", value)} />
+            <FormField id={makeEntryFieldId(entry, "startDate")} label="Start date" type="date" value={entry.startDate} onChange={(value) => update("startDate", value)} />
+            <FormField id={makeEntryFieldId(entry, "endDate")} label="End date" type="date" value={entry.endDate} onChange={(value) => update("endDate", value)} />
+            <label className="checkboxLabel" htmlFor={makeEntryFieldId(entry, "isCurrent")}>
+                <input id={makeEntryFieldId(entry, "isCurrent")} type="checkbox" checked={entry.isCurrent} onChange={(event) => update("isCurrent", event.target.checked)} />
+                Current role
+            </label>
+            <TextAreaField id={makeEntryFieldId(entry, "responsibilities")} label="Responsibilities" value={entry.responsibilities} onChange={(value) => update("responsibilities", value)} />
+        </>
+    );
+}
+WorkExperienceFields.propTypes = { entry: PropTypes.object.isRequired, update: PropTypes.func.isRequired };
+
+function SkillFields({ entry, update }) {
+    return (
+        <>
+            <FormField id={makeEntryFieldId(entry, "name")} label="Skill" value={entry.name} onChange={(value) => update("name", value)} />
+            <FormField id={makeEntryFieldId(entry, "category")} label="Category" value={entry.category} onChange={(value) => update("category", value)} />
+            <FormField id={makeEntryFieldId(entry, "level")} label="Level" value={entry.level} onChange={(value) => update("level", value)} />
+        </>
+    );
+}
+SkillFields.propTypes = { entry: PropTypes.object.isRequired, update: PropTypes.func.isRequired };
+
+function ProjectFields({ entry, update }) {
+    const technologiesValue = entry.technologies.join(", ");
+    const updateTechnologies = (value) => {
+        const technologies = value.split(",").map((technology) => technology.trim());
+        update("technologies", value.trimEnd().endsWith(",")
+            ? [...technologies.filter(Boolean), ""]
+            : technologies.filter(Boolean));
+    };
+
+    return (
+        <>
+            <FormField id={makeEntryFieldId(entry, "name")} label="Project name" value={entry.name} onChange={(value) => update("name", value)} />
+            <FormField id={makeEntryFieldId(entry, "role")} label="Role" value={entry.role} onChange={(value) => update("role", value)} />
+            <TextAreaField id={makeEntryFieldId(entry, "description")} label="Description" value={entry.description} onChange={(value) => update("description", value)} />
+            <FormField id={makeEntryFieldId(entry, "url")} label="Project URL" type="url" value={entry.url} onChange={(value) => update("url", value)} />
+            <FormField
+                id={makeEntryFieldId(entry, "technologies")}
+                label="Technologies (comma-separated)"
+                value={technologiesValue}
+                onChange={updateTechnologies}
+            />
+            <FormField id={makeEntryFieldId(entry, "startDate")} label="Start date" type="date" value={entry.startDate} onChange={(value) => update("startDate", value)} />
+            <FormField id={makeEntryFieldId(entry, "endDate")} label="End date" type="date" value={entry.endDate} onChange={(value) => update("endDate", value)} />
+        </>
+    );
+}
+ProjectFields.propTypes = { entry: PropTypes.object.isRequired, update: PropTypes.func.isRequired };
+
+function CertificationFields({ entry, update }) {
+    return (
+        <>
+            <FormField id={makeEntryFieldId(entry, "name")} label="Certification name" value={entry.name} onChange={(value) => update("name", value)} />
+            <FormField id={makeEntryFieldId(entry, "issuer")} label="Issuing organization" value={entry.issuer} onChange={(value) => update("issuer", value)} />
+            <FormField id={makeEntryFieldId(entry, "issueDate")} label="Issue date" type="date" value={entry.issueDate} onChange={(value) => update("issueDate", value)} />
+            <FormField id={makeEntryFieldId(entry, "expiryDate")} label="Expiry date" type="date" value={entry.expiryDate} onChange={(value) => update("expiryDate", value)} />
+            <FormField id={makeEntryFieldId(entry, "credentialId")} label="Credential ID" value={entry.credentialId} onChange={(value) => update("credentialId", value)} />
+            <FormField id={makeEntryFieldId(entry, "credentialUrl")} label="Credential URL" type="url" value={entry.credentialUrl} onChange={(value) => update("credentialUrl", value)} />
+        </>
+    );
+}
+CertificationFields.propTypes = { entry: PropTypes.object.isRequired, update: PropTypes.func.isRequired };
+
+function LanguageFields({ entry, update }) {
+    return (
+        <>
+            <FormField id={makeEntryFieldId(entry, "name")} label="Language" value={entry.name} onChange={(value) => update("name", value)} />
+            <FormField id={makeEntryFieldId(entry, "proficiency")} label="Proficiency" value={entry.proficiency} onChange={(value) => update("proficiency", value)} />
+        </>
+    );
+}
+LanguageFields.propTypes = { entry: PropTypes.object.isRequired, update: PropTypes.func.isRequired };
+
+export default function Menu({
+    cvDocument,
+    onUpdatePersonalInfo,
+    onUpdateSummary,
+    onAddEntry,
+    onUpdateEntry,
+    onRemoveEntry,
+    onClose,
+}) {
     const [activeDropdown, setActiveDropdown] = useState(null);
     const drawerRef = useRef(null);
     const closeSection = () => setActiveDropdown(null);
@@ -155,14 +353,29 @@ export default function Menu({ formData, setFormData, onClose }) {
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
 
-        if (event.shiftKey && document.activeElement === first) {
+        if (event.shiftKey && globalThis.document.activeElement === first) {
             event.preventDefault();
             last?.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
+        } else if (!event.shiftKey && globalThis.document.activeElement === last) {
             event.preventDefault();
             first?.focus();
         }
     };
+
+    const renderCollection = (section, title, singular, createEntry, renderFields) => (
+        <EntryCollectionForm
+            title={title}
+            singular={singular}
+            section={section}
+            entries={cvDocument[section]}
+            createEntry={createEntry}
+            onAddEntry={onAddEntry}
+            onUpdateEntry={onUpdateEntry}
+            onRemoveEntry={onRemoveEntry}
+            renderFields={renderFields}
+            onDone={closeSection}
+        />
+    );
 
     return (
         <div className="menuContainer">
@@ -184,7 +397,15 @@ export default function Menu({ formData, setFormData, onClose }) {
                     onToggle={() => setActiveDropdown(activeDropdown === "personal-info" ? null : "personal-info")}
                     autoFocus
                 >
-                    <PersonalInfoForm formData={formData} setFormData={setFormData} onDone={closeSection} />
+                    <PersonalInfoForm personalInfo={cvDocument.personalInfo} onUpdate={onUpdatePersonalInfo} onDone={closeSection} />
+                </Panel>
+                <Panel
+                    id="professional-summary"
+                    title="Professional Summary"
+                    expanded={activeDropdown === "professional-summary"}
+                    onToggle={() => setActiveDropdown(activeDropdown === "professional-summary" ? null : "professional-summary")}
+                >
+                    <SummaryForm summary={cvDocument.professionalSummary} onUpdate={onUpdateSummary} onDone={closeSection} />
                 </Panel>
                 <Panel
                     id="education"
@@ -192,22 +413,58 @@ export default function Menu({ formData, setFormData, onClose }) {
                     expanded={activeDropdown === "education"}
                     onToggle={() => setActiveDropdown(activeDropdown === "education" ? null : "education")}
                 >
-                    <EducationForm formData={formData} setFormData={setFormData} onDone={closeSection} />
+                    {renderCollection("education", "Education", "education entry", createEducationEntry, (entry, update) => <EducationFields entry={entry} update={update} />)}
                 </Panel>
                 <Panel
-                    id="experience"
-                    title="Experience"
-                    expanded={activeDropdown === "experience"}
-                    onToggle={() => setActiveDropdown(activeDropdown === "experience" ? null : "experience")}
+                    id="work-experience"
+                    title="Work Experience"
+                    expanded={activeDropdown === "work-experience"}
+                    onToggle={() => setActiveDropdown(activeDropdown === "work-experience" ? null : "work-experience")}
                 >
-                    <ExperienceForm formData={formData} setFormData={setFormData} onDone={closeSection} />
+                    {renderCollection("workExperience", "Work Experience", "work experience entry", createWorkExperienceEntry, (entry, update) => <WorkExperienceFields entry={entry} update={update} />)}
+                </Panel>
+                <Panel
+                    id="skills"
+                    title="Skills"
+                    expanded={activeDropdown === "skills"}
+                    onToggle={() => setActiveDropdown(activeDropdown === "skills" ? null : "skills")}
+                >
+                    {renderCollection("skills", "Skills", "skill", createSkillEntry, (entry, update) => <SkillFields entry={entry} update={update} />)}
+                </Panel>
+                <Panel
+                    id="projects"
+                    title="Projects"
+                    expanded={activeDropdown === "projects"}
+                    onToggle={() => setActiveDropdown(activeDropdown === "projects" ? null : "projects")}
+                >
+                    {renderCollection("projects", "Projects", "project", createProjectEntry, (entry, update) => <ProjectFields entry={entry} update={update} />)}
+                </Panel>
+                <Panel
+                    id="certifications"
+                    title="Certifications"
+                    expanded={activeDropdown === "certifications"}
+                    onToggle={() => setActiveDropdown(activeDropdown === "certifications" ? null : "certifications")}
+                >
+                    {renderCollection("certifications", "Certifications", "certification", createCertificationEntry, (entry, update) => <CertificationFields entry={entry} update={update} />)}
+                </Panel>
+                <Panel
+                    id="languages"
+                    title="Languages"
+                    expanded={activeDropdown === "languages"}
+                    onToggle={() => setActiveDropdown(activeDropdown === "languages" ? null : "languages")}
+                >
+                    {renderCollection("languages", "Languages", "language", createLanguageEntry, (entry, update) => <LanguageFields entry={entry} update={update} />)}
                 </Panel>
             </aside>
         </div>
     );
 }
 Menu.propTypes = {
-    formData: formDataPropType.isRequired,
-    setFormData: PropTypes.func.isRequired,
+    cvDocument: cvDocumentPropType.isRequired,
+    onUpdatePersonalInfo: PropTypes.func.isRequired,
+    onUpdateSummary: PropTypes.func.isRequired,
+    onAddEntry: PropTypes.func.isRequired,
+    onUpdateEntry: PropTypes.func.isRequired,
+    onRemoveEntry: PropTypes.func.isRequired,
     onClose: PropTypes.func.isRequired,
 };

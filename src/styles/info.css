@@ -24,7 +24,8 @@
 
 .email,
 .tel,
-.address {
+.address,
+.contactLink {
     display: flex;
     align-items: flex-start;
     gap: 0.55rem;
@@ -35,7 +36,8 @@
     text-align: left;
 }
 
-.email {
+.email,
+.contactLink {
     max-width: 100%;
     overflow-wrap: anywhere;
 }

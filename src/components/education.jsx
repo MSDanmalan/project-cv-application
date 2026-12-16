@@ -1,49 +1,52 @@
-import '../styles/education.css'
-import PropTypes from 'prop-types'
+import PropTypes from 'prop-types';
+import SectionTable from './section-table';
 
-export default function Education({ schoolName, titleOfStudy, dateOfStudy }) {
-    const hasEducation = schoolName || titleOfStudy || dateOfStudy;
+function dateRange(entry) {
+    const endDate = entry.isCurrent ? 'Present' : entry.endDate;
 
-    return(
-        <table>
-            <caption className="visuallyHidden">Education</caption>
-            <tbody>
-                <tr className="sectionTitleRow">
-                    <th className='title' colSpan={2}>Education</th>
-                </tr>
-                {hasEducation ? (
-                    <EducationTableData
-                        dateOfStudy={dateOfStudy}
-                        titleOfStudy={titleOfStudy}
-                        schoolName={schoolName}
-                    />
-                ) : (
-                    <tr>
-                        <td className='data' colSpan={2}>No education details added yet.</td>
-                    </tr>
-                )}
-            </tbody>
-        </table>
-    )
-}
-Education.propTypes = {
-    schoolName: PropTypes.string,
-    titleOfStudy: PropTypes.string,
-    dateOfStudy: PropTypes.string,
+    if (entry.startDate && endDate) return `${entry.startDate} – ${endDate}`;
+    return entry.startDate || endDate;
 }
 
-export function EducationTableData({schoolName, titleOfStudy, dateOfStudy}) {
-    return(
+function hasEducationDetails(entry) {
+    return [
+        entry.institution,
+        entry.degree,
+        entry.fieldOfStudy,
+        entry.location,
+        entry.startDate,
+        entry.endDate,
+    ].some(Boolean);
+}
+
+function EducationRow({ entry }) {
+    const dates = dateRange(entry);
+
+    return (
         <tr>
-            {dateOfStudy && <th className="date" scope="row">{dateOfStudy}</th>}
-            <td className='data' colSpan={dateOfStudy ? undefined : 2}>
-                {titleOfStudy}{titleOfStudy && schoolName && <br />}{schoolName}
+            {dates && <th className="date" scope="row">{dates}</th>}
+            <td className="data" colSpan={dates ? undefined : 2}>
+                {entry.degree && <span className="experience">{entry.degree}</span>}
+                {entry.fieldOfStudy && entry.fieldOfStudy !== entry.degree && (
+                    <div>{entry.fieldOfStudy}</div>
+                )}
+                {entry.institution && <div>{entry.institution}</div>}
+                {entry.location && <div>{entry.location}</div>}
             </td>
         </tr>
-    )
+    );
 }
-EducationTableData.propTypes = {
-    schoolName: PropTypes.string,
-    titleOfStudy: PropTypes.string,
-    dateOfStudy: PropTypes.string,
+EducationRow.propTypes = { entry: PropTypes.object.isRequired };
+
+export default function Education({ entries }) {
+    const visibleEntries = entries.filter(hasEducationDetails);
+
+    return (
+        <SectionTable title="Education" emptyMessage="No education details added yet.">
+            {visibleEntries.map((entry) => <EducationRow key={entry.id} entry={entry} />)}
+        </SectionTable>
+    );
 }
+Education.propTypes = {
+    entries: PropTypes.arrayOf(PropTypes.object).isRequired,
+};
