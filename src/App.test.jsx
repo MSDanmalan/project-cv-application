@@ -1,11 +1,20 @@
 import { StrictMode } from "react";
 import { readFileSync } from "node:fs";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { createEmptyCvDocument, createEducationEntry } from "./model/cv";
+import {
+    createCertificationEntry,
+    createEducationEntry,
+    createEmptyCvDocument,
+    createLanguageEntry,
+    createProjectEntry,
+    createSkillEntry,
+    createWorkExperienceEntry,
+} from "./model/cv";
 import { CV_STORAGE_KEY } from "./model/cv-storage";
+import { getCvBackupFilename } from "./model/cv-export";
 
 const appStyles = readFileSync("src/App.css", "utf8");
 
@@ -19,9 +28,44 @@ function renderApp() {
 
 afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     document.body.style.overflow = "";
     window.localStorage.clear();
 });
+
+function readBlob(blob) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(blob);
+    });
+}
+
+function createPopulatedDocument() {
+    const cvDocument = createEmptyCvDocument();
+    cvDocument.personalInfo = {
+        fullName: "Ada Lovelace",
+        email: "ada@example.com",
+        phone: "+1 555 0100",
+        address: "London",
+        website: "https://ada.example",
+        linkedInUrl: "https://linkedin.example/ada",
+        githubUrl: "https://github.example/ada",
+    };
+    cvDocument.professionalSummary = "Engineer and mathematician.";
+    cvDocument.education.push({ ...createEducationEntry(), institution: "North Star University" });
+    cvDocument.workExperience.push({ ...createWorkExperienceEntry(), company: "Analytical Engines" });
+    cvDocument.skills.push({ ...createSkillEntry(), name: "Programming" });
+    cvDocument.projects.push({ ...createProjectEntry(), name: "Difference Engine", technologies: ["React", "Vite"] });
+    cvDocument.certifications.push({ ...createCertificationEntry(), name: "Systems Design" });
+    cvDocument.languages.push({ ...createLanguageEntry(), name: "English" });
+    return cvDocument;
+}
+
+function createImportFile(contents, filename = "cv-backup.json") {
+    return new File([contents], filename, { type: "application/json" });
+}
 
 async function openEditor(user) {
     await user.click(screen.getByRole("button", { name: "Open CV editor" }));
@@ -98,6 +142,168 @@ describe("CV editor integration", () => {
         await user.click(screen.getByRole("button", { name: "Export PDF" }));
 
         expect(printSpy).toHaveBeenCalledOnce();
+    });
+
+    it("exports the current complete CV document as a dated JSON download", async () => {
+        const user = userEvent.setup();
+        const savedDocument = createPopulatedDocument();
+        window.localStorage.setItem(CV_STORAGE_KEY, JSON.stringify(savedDocument));
+        const date = new Date();
+        const createObjectURL = vi.fn(() => "blob:cv-backup");
+        const revokeObjectURL = vi.fn();
+        vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
+        let downloadedAnchor;
+        vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function mockDownload() {
+            downloadedAnchor = this;
+        });
+
+        renderApp();
+        await openEditor(user);
+        await openSection(user, "Personal Info");
+        await user.clear(screen.getByLabelText("Name"));
+        await user.type(screen.getByLabelText("Name"), "Grace Hopper");
+        const expectedDocument = JSON.parse(window.localStorage.getItem(CV_STORAGE_KEY));
+
+        await user.click(screen.getByRole("button", { name: "Export JSON" }));
+
+        expect(downloadedAnchor).toHaveAttribute("download", getCvBackupFilename(date));
+        expect(downloadedAnchor).toHaveAttribute("href", "blob:cv-backup");
+        expect(createObjectURL).toHaveBeenCalledOnce();
+        expect(revokeObjectURL).toHaveBeenCalledWith("blob:cv-backup");
+        const exportedJson = await readBlob(createObjectURL.mock.calls[0][0]);
+        expect(exportedJson).toBe(JSON.stringify(expectedDocument, null, 2));
+        expect(JSON.parse(exportedJson)).toEqual(expectedDocument);
+        expect(JSON.parse(exportedJson).personalInfo.fullName).toBe("Grace Hopper");
+        expect(JSON.parse(exportedJson).education[0].id).toBe(savedDocument.education[0].id);
+        expect(JSON.parse(exportedJson)).not.toHaveProperty("showMenu");
+        expect(screen.getByRole("status")).toHaveTextContent("JSON backup download started");
+    });
+
+    it("reports a JSON download failure without disrupting the editor", async () => {
+        const user = userEvent.setup();
+        vi.stubGlobal("URL", {
+            createObjectURL: () => { throw new Error("download unavailable"); },
+            revokeObjectURL: vi.fn(),
+        });
+        renderApp();
+
+        await user.click(screen.getByRole("button", { name: "Export JSON" }));
+
+        expect(screen.getByRole("button", { name: "Export PDF" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Open CV editor" })).toBeInTheDocument();
+        expect(screen.getByRole("status")).toHaveTextContent("JSON export failed");
+    });
+
+    it("imports and persists every field, section, ID, and metadata value from a valid backup", async () => {
+        const user = userEvent.setup();
+        const currentDocument = createPopulatedDocument();
+        const importedDocument = createPopulatedDocument();
+        importedDocument.title = "Imported CV";
+        importedDocument.personalInfo.fullName = "Imported Ada";
+        importedDocument.skills[0].name = "Astrodynamics";
+        window.localStorage.setItem(CV_STORAGE_KEY, JSON.stringify(currentDocument));
+        const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+        renderApp();
+        const input = screen.getByLabelText("Choose CV backup JSON file");
+        const pickerSpy = vi.spyOn(input, "click").mockImplementation(() => {});
+        expect(input).toHaveAttribute("accept", ".json,application/json");
+        await user.click(screen.getByRole("button", { name: "Import JSON" }));
+        expect(pickerSpy).toHaveBeenCalledOnce();
+        await user.upload(input, createImportFile(JSON.stringify(importedDocument)));
+
+        await waitFor(() => {
+            expect(window.localStorage.getItem(CV_STORAGE_KEY)).toBe(JSON.stringify(importedDocument));
+        });
+
+        expect(confirmSpy).toHaveBeenCalledWith(
+            "Importing this JSON backup will replace the currently open CV. Continue?"
+        );
+        expect(input).toHaveValue("");
+        expect(screen.getByRole("heading", { name: "Imported Ada" })).toBeInTheDocument();
+        expect(screen.getByRole("table", { name: "Professional Summary" })).toHaveTextContent(importedDocument.professionalSummary);
+        expect(screen.getByRole("table", { name: "Education" })).toHaveTextContent(importedDocument.education[0].institution);
+        expect(screen.getByRole("table", { name: "Experience" })).toHaveTextContent(importedDocument.workExperience[0].company);
+        expect(screen.getByRole("table", { name: "Skills" })).toHaveTextContent("Astrodynamics");
+        expect(screen.getByRole("table", { name: "Projects" })).toHaveTextContent(importedDocument.projects[0].name);
+        expect(screen.getByRole("table", { name: "Certifications" })).toHaveTextContent(importedDocument.certifications[0].name);
+        expect(screen.getByRole("table", { name: "Languages" })).toHaveTextContent(importedDocument.languages[0].name);
+        const persistedDocument = JSON.parse(window.localStorage.getItem(CV_STORAGE_KEY));
+        expect(persistedDocument).toEqual(importedDocument);
+        expect(persistedDocument.id).toBe(importedDocument.id);
+        expect(persistedDocument.education[0].id).toBe(importedDocument.education[0].id);
+        expect(persistedDocument.createdAt).toBe(importedDocument.createdAt);
+        expect(persistedDocument.updatedAt).toBe(importedDocument.updatedAt);
+        expect(screen.getByRole("status")).toHaveTextContent("Saved");
+    });
+
+    it("leaves the current document and storage unchanged when confirmation is cancelled and allows reselecting the same file", async () => {
+        const user = userEvent.setup();
+        const currentDocument = createPopulatedDocument();
+        const importedDocument = createPopulatedDocument();
+        importedDocument.personalInfo.fullName = "Not Imported";
+        const savedJson = JSON.stringify(currentDocument);
+        window.localStorage.setItem(CV_STORAGE_KEY, savedJson);
+        const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+        const file = createImportFile(JSON.stringify(importedDocument));
+
+        renderApp();
+        const input = screen.getByLabelText("Choose CV backup JSON file");
+        await user.upload(input, file);
+        await waitFor(() => expect(confirmSpy).toHaveBeenCalledTimes(1));
+        expect(await screen.findByText("Import cancelled. The current CV was not changed.")).toBeInTheDocument();
+        expect(input).toHaveValue("");
+
+        await user.upload(input, file);
+        await waitFor(() => expect(confirmSpy).toHaveBeenCalledTimes(2));
+
+        expect(window.localStorage.getItem(CV_STORAGE_KEY)).toBe(savedJson);
+        expect(screen.getByRole("heading", { name: currentDocument.personalInfo.fullName })).toBeInTheDocument();
+        expect(screen.queryByRole("heading", { name: "Not Imported" })).not.toBeInTheDocument();
+        expect(input).toHaveValue("");
+    });
+
+    it.each([
+        ["malformed JSON", () => "{", "The selected file does not contain valid JSON."],
+        ["invalid document structure", () => JSON.stringify({ schemaVersion: 1 }), "The selected file is not a valid CV backup."],
+        ["unsupported schema version", () => JSON.stringify({ ...createEmptyCvDocument(), schemaVersion: 2 }), "This CV backup uses an unsupported schema version."],
+    ])("rejects %s without changing the current CV or localStorage", async (_case, createContents, errorMessage) => {
+        const user = userEvent.setup();
+        const currentDocument = createPopulatedDocument();
+        const savedJson = JSON.stringify(currentDocument);
+        window.localStorage.setItem(CV_STORAGE_KEY, savedJson);
+        const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+        renderApp();
+        await user.upload(
+            screen.getByLabelText("Choose CV backup JSON file"),
+            createImportFile(createContents())
+        );
+
+        expect(await screen.findByText(errorMessage)).toBeInTheDocument();
+        expect(confirmSpy).not.toHaveBeenCalled();
+        expect(window.localStorage.getItem(CV_STORAGE_KEY)).toBe(savedJson);
+        expect(screen.getByRole("heading", { name: currentDocument.personalInfo.fullName })).toBeInTheDocument();
+    });
+
+    it("reports file-reading errors without replacing or saving the current CV", async () => {
+        const user = userEvent.setup();
+        const currentDocument = createPopulatedDocument();
+        const savedJson = JSON.stringify(currentDocument);
+        window.localStorage.setItem(CV_STORAGE_KEY, savedJson);
+        vi.spyOn(FileReader.prototype, "readAsText").mockImplementation(() => {
+            throw new Error("read failed");
+        });
+
+        renderApp();
+        await user.upload(
+            screen.getByLabelText("Choose CV backup JSON file"),
+            createImportFile(JSON.stringify(createPopulatedDocument()))
+        );
+
+        expect(await screen.findByText("Could not read the selected file. Please try again.")).toBeInTheDocument();
+        expect(window.localStorage.getItem(CV_STORAGE_KEY)).toBe(savedJson);
+        expect(screen.getByRole("heading", { name: currentDocument.personalInfo.fullName })).toBeInTheDocument();
     });
 
     it("updates personal information and contact links in the preview", async () => {
