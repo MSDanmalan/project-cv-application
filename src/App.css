@@ -142,9 +142,15 @@ th {
     white-space: nowrap;
 }
 
-.exportButton {
+.exportActions {
     position: absolute;
     left: 1rem;
+    display: flex;
+    gap: 0.5rem;
+}
+
+.exportButton {
+    position: static;
     min-height: 2.25rem;
     padding: 0.4rem 0.75rem;
     border: 1px solid #a5c08b;
@@ -379,6 +385,26 @@ th {
 }
 
 @media (max-width: 600px) {
+    .navTitle {
+        display: none;
+    }
+
+    .exportActions {
+        left: 0.5rem;
+        gap: 0.3rem;
+    }
+
+    .exportButton {
+        padding: 0.35rem 0.45rem;
+        font-size: 0.7rem;
+    }
+
+    .saveStatus {
+        right: 3.25rem;
+        max-width: 22%;
+        font-size: 0.65rem;
+    }
+
     header {
         padding: 1.5rem 1rem;
     }
@@ -404,6 +430,28 @@ th {
 
     .menuContainer {
         inset-block-start: 2.75rem;
+    }
+}
+
+@media (max-width: 360px) {
+    .navBar {
+        min-height: 3.6rem;
+    }
+
+    .exportActions,
+    .menuButton {
+        top: 0.3rem;
+    }
+
+    .saveStatus {
+        top: 2.55rem;
+        right: 0.5rem;
+        max-width: calc(100% - 1rem);
+        text-align: right;
+    }
+
+    .menuContainer {
+        inset-block-start: 3.6rem;
     }
 }
 

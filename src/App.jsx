@@ -9,6 +9,8 @@ import Projects from "./components/projects";
 import Certifications from "./components/certifications";
 import Languages from "./components/languages";
 import { loadCvDocument, saveCvDocument } from "./model/cv-storage";
+import { downloadCvBackup } from "./model/cv-export";
+import { readCvBackupFile } from "./model/cv-import";
 import './App.css';
 import Menu from "./menu";
 
@@ -31,14 +33,41 @@ const cvDocumentPropType = PropTypes.shape({
     languages: PropTypes.arrayOf(PropTypes.object).isRequired,
 });
 
-function NavBar({ toggleMenu, showMenu, menuButtonRef, saveStatus }) {
+function NavBar({
+    toggleMenu,
+    showMenu,
+    menuButtonRef,
+    importInputRef,
+    onExportJson,
+    onImportJson,
+    onImportFile,
+    statusMessage,
+    statusIsError,
+}) {
     const handleExportPdf = () => window.print();
 
     return (
         <nav className="navBar" aria-label="Main navigation">
-            <button type="button" className="exportButton" onClick={handleExportPdf}>
-                Export PDF
-            </button>
+            <div className="exportActions">
+                <button type="button" className="exportButton" onClick={handleExportPdf}>
+                    Export PDF
+                </button>
+                <button type="button" className="exportButton" onClick={onExportJson}>
+                    Export JSON
+                </button>
+                <button type="button" className="exportButton" onClick={onImportJson}>
+                    Import JSON
+                </button>
+            </div>
+            <input
+                ref={importInputRef}
+                id="cv-json-import"
+                type="file"
+                accept=".json,application/json"
+                aria-label="Choose CV backup JSON file"
+                hidden
+                onChange={onImportFile}
+            />
             <button
                 ref={menuButtonRef}
                 type="button"
@@ -51,7 +80,9 @@ function NavBar({ toggleMenu, showMenu, menuButtonRef, saveStatus }) {
                 <svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z" /></svg>
             </button>
             <span className="navTitle">CV BUILDER</span>
-            <span className="saveStatus" role="status">{saveStatus}</span>
+            <span className="saveStatus" role="status" aria-live={statusIsError ? "assertive" : "polite"}>
+                {statusMessage}
+            </span>
         </nav>
     );
 }
@@ -59,7 +90,12 @@ NavBar.propTypes = {
     toggleMenu: PropTypes.func.isRequired,
     showMenu: PropTypes.bool.isRequired,
     menuButtonRef: PropTypes.object.isRequired,
-    saveStatus: PropTypes.string.isRequired,
+    importInputRef: PropTypes.object.isRequired,
+    onExportJson: PropTypes.func.isRequired,
+    onImportJson: PropTypes.func.isRequired,
+    onImportFile: PropTypes.func.isRequired,
+    statusMessage: PropTypes.string.isRequired,
+    statusIsError: PropTypes.bool.isRequired,
 };
 
 function Header({ personalInfo }) {
@@ -95,10 +131,12 @@ Main.propTypes = { document: cvDocumentPropType.isRequired };
 export default function App() {
     const [showMenu, setShowMenu] = useState(false);
     const menuButtonRef = useRef(null);
+    const importInputRef = useRef(null);
     const wasMenuOpen = useRef(false);
     const [initialDocument] = useState(() => loadCvDocument());
     const [cvDocument, setCvDocument] = useState(initialDocument.document);
-    const [saveStatus, setSaveStatus] = useState(initialDocument.status);
+    const [statusMessage, setStatusMessage] = useState(initialDocument.status);
+    const [statusIsError, setStatusIsError] = useState(false);
     const hasUnsavedChanges = useRef(false);
 
     const updateDocument = (update) => {
@@ -114,9 +152,57 @@ export default function App() {
         if (!hasUnsavedChanges.current) return;
 
         hasUnsavedChanges.current = false;
-        setSaveStatus("Saving…");
-        setSaveStatus(saveCvDocument(cvDocument).saved ? "Saved" : "Save failed");
+        setStatusMessage("Saving…");
+        const saveResult = saveCvDocument(cvDocument);
+        setStatusMessage(saveResult.saved ? "Saved" : "Save failed");
+        setStatusIsError(!saveResult.saved);
     }, [cvDocument]);
+
+    const handleExportJson = () => {
+        const result = downloadCvBackup(cvDocument);
+        setStatusMessage(result.success ? "JSON backup download started" : "JSON export failed");
+        setStatusIsError(!result.success);
+    };
+
+    const handleImportJson = () => importInputRef.current?.click();
+
+    const handleImportFile = async (event) => {
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        input.value = "";
+        if (!file) return;
+
+        setStatusMessage("Reading CV backup…");
+        setStatusIsError(false);
+        const result = await readCvBackupFile(file);
+        if (!result.success) {
+            setStatusMessage(result.error);
+            setStatusIsError(true);
+            return;
+        }
+
+        let confirmed;
+        try {
+            confirmed = window.confirm(
+                "Importing this JSON backup will replace the currently open CV. Continue?"
+            );
+        } catch {
+            setStatusMessage("Import confirmation is unavailable. The current CV was not changed.");
+            setStatusIsError(true);
+            return;
+        }
+
+        if (!confirmed) {
+            setStatusMessage("Import cancelled. The current CV was not changed.");
+            setStatusIsError(false);
+            return;
+        }
+
+        hasUnsavedChanges.current = true;
+        setCvDocument(result.document);
+        setStatusMessage("Importing CV backup…");
+        setStatusIsError(false);
+    };
 
     const updatePersonalInfo = (field, value) => {
         updateDocument((previous) => ({
@@ -180,7 +266,17 @@ export default function App() {
 
     return (
         <>
-            <NavBar toggleMenu={toggleMenu} showMenu={showMenu} menuButtonRef={menuButtonRef} saveStatus={saveStatus} />
+            <NavBar
+                toggleMenu={toggleMenu}
+                showMenu={showMenu}
+                menuButtonRef={menuButtonRef}
+                importInputRef={importInputRef}
+                onExportJson={handleExportJson}
+                onImportJson={handleImportJson}
+                onImportFile={handleImportFile}
+                statusMessage={statusMessage}
+                statusIsError={statusIsError}
+            />
             {showMenu && (
                 <Menu
                     cvDocument={cvDocument}
