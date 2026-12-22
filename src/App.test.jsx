@@ -67,9 +67,12 @@ function createImportFile(contents, filename = "cv-backup.json") {
     return new File([contents], filename, { type: "application/json" });
 }
 
-async function openEditor(user) {
-    await user.click(screen.getByRole("button", { name: "Open CV editor" }));
-    expect(screen.getByRole("dialog", { name: "CV editor" })).toBeInTheDocument();
+function openEditor() {
+    expect(screen.getByRole("region", { name: "Edit your CV" })).toBeInTheDocument();
+}
+
+async function openFileActions(user) {
+    await user.click(screen.getByRole("button", { name: "CV file actions" }));
 }
 
 async function openSection(user, title) {
@@ -139,9 +142,28 @@ describe("CV editor integration", () => {
         const printSpy = vi.spyOn(window, "print").mockImplementation(() => {});
         renderApp();
 
+        await openFileActions(user);
         await user.click(screen.getByRole("button", { name: "Export PDF" }));
 
         expect(printSpy).toHaveBeenCalledOnce();
+        expect(screen.getByRole("button", { name: "CV file actions" })).toHaveFocus();
+    });
+
+    it("keeps the CV preview in print when the mobile editor view is selected", async () => {
+        const mediaQuery = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+        vi.stubGlobal("matchMedia", vi.fn(() => mediaQuery));
+        const user = userEvent.setup();
+        const printSpy = vi.spyOn(window, "print").mockImplementation(() => {});
+        renderApp();
+        expect(document.getElementById("preview-pane")).toHaveAttribute("hidden");
+
+        await openFileActions(user);
+        await user.click(screen.getByRole("button", { name: "Export PDF" }));
+
+        expect(printSpy).toHaveBeenCalledOnce();
+        const printStyles = appStyles.slice(appStyles.indexOf("@media print"));
+        expect(printStyles).toMatch(/\.previewPane\[hidden\]\s*\{\s*display:\s*block\s*!important;\s*\}/);
+        expect(printStyles).toMatch(/\.editorPane\s*\{\s*display:\s*none\s*!important;\s*\}/);
     });
 
     it("exports the current complete CV document as a dated JSON download", async () => {
@@ -164,6 +186,7 @@ describe("CV editor integration", () => {
         await user.type(screen.getByLabelText("Name"), "Grace Hopper");
         const expectedDocument = JSON.parse(window.localStorage.getItem(CV_STORAGE_KEY));
 
+        await openFileActions(user);
         await user.click(screen.getByRole("button", { name: "Export JSON" }));
 
         expect(downloadedAnchor).toHaveAttribute("download", getCvBackupFilename(date));
@@ -187,10 +210,10 @@ describe("CV editor integration", () => {
         });
         renderApp();
 
+        await openFileActions(user);
         await user.click(screen.getByRole("button", { name: "Export JSON" }));
 
-        expect(screen.getByRole("button", { name: "Export PDF" })).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Open CV editor" })).toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "Edit your CV" })).toBeInTheDocument();
         expect(screen.getByRole("status")).toHaveTextContent("JSON export failed");
     });
 
@@ -208,6 +231,7 @@ describe("CV editor integration", () => {
         const input = screen.getByLabelText("Choose CV backup JSON file");
         const pickerSpy = vi.spyOn(input, "click").mockImplementation(() => {});
         expect(input).toHaveAttribute("accept", ".json,application/json");
+        await openFileActions(user);
         await user.click(screen.getByRole("button", { name: "Import JSON" }));
         expect(pickerSpy).toHaveBeenCalledOnce();
         await user.upload(input, createImportFile(JSON.stringify(importedDocument)));
@@ -623,56 +647,51 @@ describe("CV editor integration", () => {
         await user.click(screen.getByRole("button", { name: "Done" }));
 
         expect(educationTrigger).toHaveAttribute("aria-expanded", "false");
-        expect(screen.getByRole("dialog", { name: "CV editor" })).toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "Edit your CV" })).toBeInTheDocument();
         expect(screen.getByRole("table", { name: "Education" })).toHaveTextContent("City College");
 
         await user.click(educationTrigger);
         expect(within(getEntryGroup("Education")).getByLabelText("Institution")).toHaveValue("City College");
     });
 
-    it("Escape closes the editor, restores focus, and unlocks page scrolling", async () => {
+    it("mobile view buttons switch panes and preserve editor and accordion state", async () => {
+        const mediaQuery = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+        vi.stubGlobal("matchMedia", vi.fn(() => mediaQuery));
         const user = userEvent.setup();
         renderApp();
-        const menuToggle = screen.getByRole("button", { name: "Open CV editor" });
 
-        await user.click(menuToggle);
-        expect(document.body).toHaveStyle({ overflow: "hidden" });
-        await user.keyboard("{Escape}");
+        expect(screen.getByRole("region", { name: "Edit your CV" })).toBeInTheDocument();
+        expect(screen.queryByRole("region", { name: "CV preview" })).not.toBeInTheDocument();
+        const educationTrigger = await openSection(user, "Education");
+        await user.click(screen.getByRole("button", { name: "Add education entry" }));
+        await user.type(within(getEntryGroup("Education")).getByLabelText("Institution"), "North College");
 
-        expect(screen.queryByRole("dialog", { name: "CV editor" })).not.toBeInTheDocument();
+        const previewTab = screen.getByRole("button", { name: "Preview" });
+        previewTab.focus();
+        await user.keyboard("{Enter}");
+        expect(previewTab).toHaveAttribute("aria-pressed", "true");
+        expect(screen.queryByRole("region", { name: "Edit your CV" })).not.toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "CV preview" })).toHaveTextContent("North College");
+
+        const editTab = screen.getByRole("button", { name: "Edit CV" });
+        editTab.focus();
+        await user.keyboard(" ");
+        expect(educationTrigger).toHaveAttribute("aria-expanded", "true");
+        expect(within(getEntryGroup("Education")).getByLabelText("Institution")).toHaveValue("North College");
         expect(document.body).not.toHaveStyle({ overflow: "hidden" });
-        expect(screen.getByRole("button", { name: "Open CV editor" })).toHaveFocus();
     });
 
-    it("the backdrop closes the editor, restores focus, and unlocks page scrolling", async () => {
+    it("opens the file actions dropdown by keyboard and exposes its actions", async () => {
         const user = userEvent.setup();
         renderApp();
-        const menuToggle = screen.getByRole("button", { name: "Open CV editor" });
+        const fileActions = screen.getByRole("button", { name: "CV file actions" });
+        fileActions.focus();
 
-        await user.click(menuToggle);
-        expect(document.body).toHaveStyle({ overflow: "hidden" });
-        await user.click(screen.getByRole("button", { name: "Dismiss editor backdrop" }));
+        await user.keyboard("{Enter}");
 
-        expect(screen.queryByRole("dialog", { name: "CV editor" })).not.toBeInTheDocument();
-        expect(document.body).not.toHaveStyle({ overflow: "hidden" });
-        expect(screen.getByRole("button", { name: "Open CV editor" })).toHaveFocus();
-    });
-
-    it("opens and closes the editor from the navbar toggle", async () => {
-        const user = userEvent.setup();
-        renderApp();
-
-        await user.click(screen.getByRole("button", { name: "Open CV editor" }));
-        const closeToggle = screen.getByRole("button", { name: "Close CV editor" });
-        expect(closeToggle).toHaveAttribute("aria-expanded", "true");
-        expect(screen.getByRole("dialog", { name: "CV editor" })).toBeInTheDocument();
-        expect(document.body).toHaveStyle({ overflow: "hidden" });
-
-        await user.click(closeToggle);
-
-        expect(screen.queryByRole("dialog", { name: "CV editor" })).not.toBeInTheDocument();
-        expect(document.body).not.toHaveStyle({ overflow: "hidden" });
-        expect(screen.getByRole("button", { name: "Open CV editor" })).toHaveFocus();
+        expect(screen.getByRole("button", { name: "Export PDF" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Export JSON" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Import JSON" })).toBeInTheDocument();
     });
 
     it("supports keyboard focus and activation for accordion sections", async () => {
@@ -681,6 +700,7 @@ describe("CV editor integration", () => {
 
         await openEditor(user);
         const personalInfoTrigger = screen.getByRole("button", { name: "Personal Info" });
+        personalInfoTrigger.focus();
         expect(personalInfoTrigger).toHaveFocus();
 
         await user.tab();
@@ -693,18 +713,13 @@ describe("CV editor integration", () => {
         expect(educationTrigger).toHaveAttribute("aria-expanded", "true");
         expect(screen.getByRole("button", { name: "Add education entry" })).toBeInTheDocument();
         expect(educationTrigger).toHaveFocus();
-        expect(screen.getByRole("dialog", { name: "CV editor" })).toBeInTheDocument();
-        expect(document.body).toHaveStyle({ overflow: "hidden" });
+        expect(screen.getByRole("region", { name: "Edit your CV" })).toBeInTheDocument();
+        expect(document.body).not.toHaveStyle({ overflow: "hidden" });
 
         await user.keyboard("{Enter}");
         expect(educationTrigger).toHaveAttribute("aria-expanded", "false");
         expect(screen.queryByRole("button", { name: "Add education entry" })).not.toBeInTheDocument();
         expect(educationTrigger).toHaveFocus();
-        expect(document.body).toHaveStyle({ overflow: "hidden" });
-
-        await user.keyboard("{Escape}");
-        expect(screen.queryByRole("dialog", { name: "CV editor" })).not.toBeInTheDocument();
         expect(document.body).not.toHaveStyle({ overflow: "hidden" });
-        expect(screen.getByRole("button", { name: "Open CV editor" })).toHaveFocus();
     });
 });
