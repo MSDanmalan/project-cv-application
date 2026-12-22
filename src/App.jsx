@@ -34,9 +34,6 @@ const cvDocumentPropType = PropTypes.shape({
 });
 
 function NavBar({
-    toggleMenu,
-    showMenu,
-    menuButtonRef,
     importInputRef,
     onExportJson,
     onImportJson,
@@ -44,20 +41,46 @@ function NavBar({
     statusMessage,
     statusIsError,
 }) {
-    const handleExportPdf = () => window.print();
+    const fileActionsRef = useRef(null);
+    const closeFileActions = () => {
+        if (!fileActionsRef.current) return;
+        fileActionsRef.current.open = false;
+        fileActionsRef.current.querySelector("summary")?.focus();
+    };
+    const handleExportPdf = () => {
+        window.print();
+        closeFileActions();
+    };
+    const handleExportJson = () => {
+        onExportJson();
+        closeFileActions();
+    };
+    const handleImportJson = () => {
+        onImportJson();
+        closeFileActions();
+    };
 
     return (
         <nav className="navBar" aria-label="Main navigation">
-            <div className="exportActions">
-                <button type="button" className="exportButton" onClick={handleExportPdf}>
-                    Export PDF
-                </button>
-                <button type="button" className="exportButton" onClick={onExportJson}>
-                    Export JSON
-                </button>
-                <button type="button" className="exportButton" onClick={onImportJson}>
-                    Import JSON
-                </button>
+            <span className="navTitle">CV Builder</span>
+            <div className="navActions">
+                <span className="saveStatus" role="status" aria-live={statusIsError ? "assertive" : "polite"}>
+                    {statusMessage}
+                </span>
+                <details ref={fileActionsRef} className="fileActionsMenu">
+                    <summary role="button" aria-label="CV file actions">File actions</summary>
+                    <div className="fileActionsPopover">
+                        <button type="button" className="exportButton" onClick={handleExportPdf}>
+                            Export PDF
+                        </button>
+                        <button type="button" className="exportButton" onClick={handleExportJson}>
+                            Export JSON
+                        </button>
+                        <button type="button" className="exportButton" onClick={handleImportJson}>
+                            Import JSON
+                        </button>
+                    </div>
+                </details>
             </div>
             <input
                 ref={importInputRef}
@@ -68,28 +91,10 @@ function NavBar({
                 hidden
                 onChange={onImportFile}
             />
-            <button
-                ref={menuButtonRef}
-                type="button"
-                onClick={toggleMenu}
-                className="menuButton"
-                aria-label={showMenu ? "Close CV editor" : "Open CV editor"}
-                aria-expanded={showMenu}
-                aria-controls={showMenu ? "editor-menu" : undefined}
-            >
-                <svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z" /></svg>
-            </button>
-            <span className="navTitle">CV BUILDER</span>
-            <span className="saveStatus" role="status" aria-live={statusIsError ? "assertive" : "polite"}>
-                {statusMessage}
-            </span>
         </nav>
     );
 }
 NavBar.propTypes = {
-    toggleMenu: PropTypes.func.isRequired,
-    showMenu: PropTypes.bool.isRequired,
-    menuButtonRef: PropTypes.object.isRequired,
     importInputRef: PropTypes.object.isRequired,
     onExportJson: PropTypes.func.isRequired,
     onImportJson: PropTypes.func.isRequired,
@@ -129,10 +134,11 @@ function Main({ document }) {
 Main.propTypes = { document: cvDocumentPropType.isRequired };
 
 export default function App() {
-    const [showMenu, setShowMenu] = useState(false);
-    const menuButtonRef = useRef(null);
     const importInputRef = useRef(null);
-    const wasMenuOpen = useRef(false);
+    const [mobileView, setMobileView] = useState("editor");
+    const [isMobile, setIsMobile] = useState(() => (
+        typeof window !== "undefined" && window.matchMedia?.("(max-width: 899px)").matches
+    ));
     const [initialDocument] = useState(() => loadCvDocument());
     const [cvDocument, setCvDocument] = useState(initialDocument.document);
     const [statusMessage, setStatusMessage] = useState(initialDocument.status);
@@ -239,37 +245,19 @@ export default function App() {
         }));
     };
 
-    const toggleMenu = () => setShowMenu((isOpen) => !isOpen);
-    const closeMenu = () => setShowMenu(false);
-
     useEffect(() => {
-        if (!showMenu) {
-            if (wasMenuOpen.current) menuButtonRef.current?.focus();
-            wasMenuOpen.current = false;
-            return undefined;
-        }
+        const mediaQuery = window.matchMedia?.("(max-width: 899px)");
+        if (!mediaQuery) return undefined;
 
-        wasMenuOpen.current = true;
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-
-        const handleKeyDown = (event) => {
-            if (event.key === "Escape") setShowMenu(false);
-        };
-
-        window.addEventListener("keydown", handleKeyDown);
-        return () => {
-            document.body.style.overflow = previousOverflow;
-            window.removeEventListener("keydown", handleKeyDown);
-        };
-    }, [showMenu]);
+        const updateViewport = (event) => setIsMobile(event.matches);
+        setIsMobile(mediaQuery.matches);
+        mediaQuery.addEventListener?.("change", updateViewport);
+        return () => mediaQuery.removeEventListener?.("change", updateViewport);
+    }, []);
 
     return (
         <>
             <NavBar
-                toggleMenu={toggleMenu}
-                showMenu={showMenu}
-                menuButtonRef={menuButtonRef}
                 importInputRef={importInputRef}
                 onExportJson={handleExportJson}
                 onImportJson={handleImportJson}
@@ -277,19 +265,52 @@ export default function App() {
                 statusMessage={statusMessage}
                 statusIsError={statusIsError}
             />
-            {showMenu && (
-                <Menu
-                    cvDocument={cvDocument}
-                    onUpdatePersonalInfo={updatePersonalInfo}
-                    onUpdateSummary={updateProfessionalSummary}
-                    onAddEntry={addEntry}
-                    onUpdateEntry={updateEntry}
-                    onRemoveEntry={removeEntry}
-                    onClose={closeMenu}
-                />
-            )}
-            <Header personalInfo={cvDocument.personalInfo} />
-            <Main document={cvDocument} />
+            <div className="workspace">
+                <div className="workspaceTabs" role="group" aria-label="Workspace view">
+                    <button
+                        type="button"
+                        className="workspaceTab"
+                        aria-pressed={mobileView === "editor"}
+                        aria-controls="editor-pane"
+                        onClick={() => setMobileView("editor")}
+                    >
+                        Edit CV
+                    </button>
+                    <button
+                        type="button"
+                        className="workspaceTab"
+                        aria-pressed={mobileView === "preview"}
+                        aria-controls="preview-pane"
+                        onClick={() => setMobileView("preview")}
+                    >
+                        Preview
+                    </button>
+                </div>
+                <section
+                    id="editor-pane"
+                    className="workspacePane editorPane"
+                    aria-labelledby="editor-pane-title"
+                    hidden={isMobile && mobileView !== "editor"}
+                >
+                    <Menu
+                        cvDocument={cvDocument}
+                        onUpdatePersonalInfo={updatePersonalInfo}
+                        onUpdateSummary={updateProfessionalSummary}
+                        onAddEntry={addEntry}
+                        onUpdateEntry={updateEntry}
+                        onRemoveEntry={removeEntry}
+                    />
+                </section>
+                <section
+                    id="preview-pane"
+                    className="workspacePane previewPane"
+                    aria-label="CV preview"
+                    hidden={isMobile && mobileView !== "preview"}
+                >
+                    <Header personalInfo={cvDocument.personalInfo} />
+                    <Main document={cvDocument} />
+                </section>
+            </div>
         </>
     );
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import PropTypes from "prop-types";
 import {
     createCertificationEntry,
@@ -32,7 +32,7 @@ const cvDocumentPropType = PropTypes.shape({
     languages: PropTypes.arrayOf(entryPropType).isRequired,
 });
 
-function Panel({ id, title, children, expanded, onToggle, autoFocus }) {
+function Panel({ id, title, children, expanded, onToggle }) {
     const contentId = `${id}-content`;
 
     return (
@@ -44,7 +44,6 @@ function Panel({ id, title, children, expanded, onToggle, autoFocus }) {
                     aria-expanded={expanded}
                     aria-controls={contentId}
                     onClick={onToggle}
-                    autoFocus={autoFocus}
                 >
                     <span>{title}</span>
                     <svg className="dropdownIcon" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -62,7 +61,6 @@ Panel.propTypes = {
     children: PropTypes.node,
     expanded: PropTypes.bool.isRequired,
     onToggle: PropTypes.func.isRequired,
-    autoFocus: PropTypes.bool,
 };
 
 function FormField({ id, label, value, onChange, type = "text", autoComplete }) {
@@ -338,29 +336,9 @@ export default function Menu({
     onAddEntry,
     onUpdateEntry,
     onRemoveEntry,
-    onClose,
 }) {
     const [activeDropdown, setActiveDropdown] = useState(null);
-    const drawerRef = useRef(null);
     const closeSection = () => setActiveDropdown(null);
-
-    const handleKeyDown = (event) => {
-        if (event.key !== "Tab" || !drawerRef.current) return;
-
-        const focusable = drawerRef.current.querySelectorAll(
-            'button:not(:disabled), input:not(:disabled), textarea:not(:disabled)'
-        );
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-
-        if (event.shiftKey && globalThis.document.activeElement === first) {
-            event.preventDefault();
-            last?.focus();
-        } else if (!event.shiftKey && globalThis.document.activeElement === last) {
-            event.preventDefault();
-            first?.focus();
-        }
-    };
 
     const renderCollection = (section, title, singular, createEntry, renderFields) => (
         <EntryCollectionForm
@@ -378,84 +356,72 @@ export default function Menu({
     );
 
     return (
-        <div className="menuContainer">
-            <button type="button" className="overlay" aria-label="Dismiss editor backdrop" onClick={onClose} />
-            <aside
-                ref={drawerRef}
-                id="editor-menu"
-                className="menu"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="editor-title"
-                onKeyDown={handleKeyDown}
+        <div className="menu">
+            <h1 id="editor-pane-title" className="paneTitle">Edit your CV</h1>
+            <Panel
+                id="personal-info"
+                title="Personal Info"
+                expanded={activeDropdown === "personal-info"}
+                onToggle={() => setActiveDropdown(activeDropdown === "personal-info" ? null : "personal-info")}
             >
-                <h1 id="editor-title" className="visuallyHidden">CV editor</h1>
-                <Panel
-                    id="personal-info"
-                    title="Personal Info"
-                    expanded={activeDropdown === "personal-info"}
-                    onToggle={() => setActiveDropdown(activeDropdown === "personal-info" ? null : "personal-info")}
-                    autoFocus
-                >
-                    <PersonalInfoForm personalInfo={cvDocument.personalInfo} onUpdate={onUpdatePersonalInfo} onDone={closeSection} />
-                </Panel>
-                <Panel
-                    id="professional-summary"
-                    title="Professional Summary"
-                    expanded={activeDropdown === "professional-summary"}
-                    onToggle={() => setActiveDropdown(activeDropdown === "professional-summary" ? null : "professional-summary")}
-                >
-                    <SummaryForm summary={cvDocument.professionalSummary} onUpdate={onUpdateSummary} onDone={closeSection} />
-                </Panel>
-                <Panel
-                    id="education"
-                    title="Education"
-                    expanded={activeDropdown === "education"}
-                    onToggle={() => setActiveDropdown(activeDropdown === "education" ? null : "education")}
-                >
-                    {renderCollection("education", "Education", "education entry", createEducationEntry, (entry, update) => <EducationFields entry={entry} update={update} />)}
-                </Panel>
-                <Panel
-                    id="work-experience"
-                    title="Work Experience"
-                    expanded={activeDropdown === "work-experience"}
-                    onToggle={() => setActiveDropdown(activeDropdown === "work-experience" ? null : "work-experience")}
-                >
-                    {renderCollection("workExperience", "Work Experience", "work experience entry", createWorkExperienceEntry, (entry, update) => <WorkExperienceFields entry={entry} update={update} />)}
-                </Panel>
-                <Panel
-                    id="skills"
-                    title="Skills"
-                    expanded={activeDropdown === "skills"}
-                    onToggle={() => setActiveDropdown(activeDropdown === "skills" ? null : "skills")}
-                >
-                    {renderCollection("skills", "Skills", "skill", createSkillEntry, (entry, update) => <SkillFields entry={entry} update={update} />)}
-                </Panel>
-                <Panel
-                    id="projects"
-                    title="Projects"
-                    expanded={activeDropdown === "projects"}
-                    onToggle={() => setActiveDropdown(activeDropdown === "projects" ? null : "projects")}
-                >
-                    {renderCollection("projects", "Projects", "project", createProjectEntry, (entry, update) => <ProjectFields entry={entry} update={update} />)}
-                </Panel>
-                <Panel
-                    id="certifications"
-                    title="Certifications"
-                    expanded={activeDropdown === "certifications"}
-                    onToggle={() => setActiveDropdown(activeDropdown === "certifications" ? null : "certifications")}
-                >
-                    {renderCollection("certifications", "Certifications", "certification", createCertificationEntry, (entry, update) => <CertificationFields entry={entry} update={update} />)}
-                </Panel>
-                <Panel
-                    id="languages"
-                    title="Languages"
-                    expanded={activeDropdown === "languages"}
-                    onToggle={() => setActiveDropdown(activeDropdown === "languages" ? null : "languages")}
-                >
-                    {renderCollection("languages", "Languages", "language", createLanguageEntry, (entry, update) => <LanguageFields entry={entry} update={update} />)}
-                </Panel>
-            </aside>
+                <PersonalInfoForm personalInfo={cvDocument.personalInfo} onUpdate={onUpdatePersonalInfo} onDone={closeSection} />
+            </Panel>
+            <Panel
+                id="professional-summary"
+                title="Professional Summary"
+                expanded={activeDropdown === "professional-summary"}
+                onToggle={() => setActiveDropdown(activeDropdown === "professional-summary" ? null : "professional-summary")}
+            >
+                <SummaryForm summary={cvDocument.professionalSummary} onUpdate={onUpdateSummary} onDone={closeSection} />
+            </Panel>
+            <Panel
+                id="education"
+                title="Education"
+                expanded={activeDropdown === "education"}
+                onToggle={() => setActiveDropdown(activeDropdown === "education" ? null : "education")}
+            >
+                {renderCollection("education", "Education", "education entry", createEducationEntry, (entry, update) => <EducationFields entry={entry} update={update} />)}
+            </Panel>
+            <Panel
+                id="work-experience"
+                title="Work Experience"
+                expanded={activeDropdown === "work-experience"}
+                onToggle={() => setActiveDropdown(activeDropdown === "work-experience" ? null : "work-experience")}
+            >
+                {renderCollection("workExperience", "Work Experience", "work experience entry", createWorkExperienceEntry, (entry, update) => <WorkExperienceFields entry={entry} update={update} />)}
+            </Panel>
+            <Panel
+                id="skills"
+                title="Skills"
+                expanded={activeDropdown === "skills"}
+                onToggle={() => setActiveDropdown(activeDropdown === "skills" ? null : "skills")}
+            >
+                {renderCollection("skills", "Skills", "skill", createSkillEntry, (entry, update) => <SkillFields entry={entry} update={update} />)}
+            </Panel>
+            <Panel
+                id="projects"
+                title="Projects"
+                expanded={activeDropdown === "projects"}
+                onToggle={() => setActiveDropdown(activeDropdown === "projects" ? null : "projects")}
+            >
+                {renderCollection("projects", "Projects", "project", createProjectEntry, (entry, update) => <ProjectFields entry={entry} update={update} />)}
+            </Panel>
+            <Panel
+                id="certifications"
+                title="Certifications"
+                expanded={activeDropdown === "certifications"}
+                onToggle={() => setActiveDropdown(activeDropdown === "certifications" ? null : "certifications")}
+            >
+                {renderCollection("certifications", "Certifications", "certification", createCertificationEntry, (entry, update) => <CertificationFields entry={entry} update={update} />)}
+            </Panel>
+            <Panel
+                id="languages"
+                title="Languages"
+                expanded={activeDropdown === "languages"}
+                onToggle={() => setActiveDropdown(activeDropdown === "languages" ? null : "languages")}
+            >
+                {renderCollection("languages", "Languages", "language", createLanguageEntry, (entry, update) => <LanguageFields entry={entry} update={update} />)}
+            </Panel>
         </div>
     );
 }
@@ -466,5 +432,4 @@ Menu.propTypes = {
     onAddEntry: PropTypes.func.isRequired,
     onUpdateEntry: PropTypes.func.isRequired,
     onRemoveEntry: PropTypes.func.isRequired,
-    onClose: PropTypes.func.isRequired,
 };

@@ -28,6 +28,7 @@ textarea {
 }
 
 button:focus-visible,
+summary:focus-visible,
 input:focus-visible,
 textarea:focus-visible {
     outline: 3px solid #315c34;
@@ -116,25 +117,32 @@ th {
     position: sticky;
     top: 0;
     z-index: 5;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: center;
     min-height: 2.75rem;
-    padding: 0.35rem 3.5rem;
+    gap: 0.75rem;
+    padding: 0.35rem 1rem;
     color: #fff;
     background: #111;
 }
 
 .navTitle {
     font-family: great-vibes, Georgia, serif;
-    font-size: 1.15rem;
+    font-size: 1.25rem;
     letter-spacing: 0.06em;
 }
 
+.navActions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1rem;
+    min-width: 0;
+}
+
 .saveStatus {
-    position: absolute;
-    right: 4.25rem;
-    max-width: 28%;
+    max-width: 18rem;
     overflow: hidden;
     color: #e0e8d9;
     font-size: 0.75rem;
@@ -142,15 +150,11 @@ th {
     white-space: nowrap;
 }
 
-.exportActions {
-    position: absolute;
-    left: 1rem;
-    display: flex;
-    gap: 0.5rem;
+.fileActionsMenu {
+    position: relative;
 }
 
-.exportButton {
-    position: static;
+.fileActionsMenu summary {
     min-height: 2.25rem;
     padding: 0.4rem 0.75rem;
     border: 1px solid #a5c08b;
@@ -159,69 +163,109 @@ th {
     background: #315c34;
     font-size: 0.875rem;
     font-weight: 700;
+    list-style: none;
     cursor: pointer;
 }
 
-.exportButton:hover {
+.fileActionsMenu summary::-webkit-details-marker {
+    display: none;
+}
+
+.fileActionsMenu summary::after {
+    content: " ▾";
+}
+
+.fileActionsMenu summary:hover,
+.fileActionsMenu[open] summary {
     background: #244927;
 }
 
-.menuButton {
+.fileActionsPopover {
     position: absolute;
-    right: 1rem;
+    z-index: 7;
+    top: calc(100% + 0.35rem);
+    right: 0;
     display: grid;
-    width: 2.5rem;
-    height: 2.25rem;
-    place-items: center;
-    padding: 0;
+    gap: 0.35rem;
+    width: max-content;
+    min-width: 11rem;
+    padding: 0.5rem;
+    border: 1px solid #d9dfd4;
+    border-radius: 0.45rem;
+    background: #fff;
+    box-shadow: 0 0.5rem 1.25rem rgb(0 0 0 / 18%);
+}
+
+.exportButton {
+    width: 100%;
+    min-height: 2.25rem;
+    padding: 0.4rem 0.75rem;
     border: 0;
     border-radius: 0.35rem;
-    color: #fff;
-    background: transparent;
+    color: #23272f;
+    background: #fff;
+    font-size: 0.875rem;
+    text-align: left;
     cursor: pointer;
 }
 
-.menuButton:hover {
-    background: #303030;
+.exportButton:hover,
+.exportButton:focus-visible {
+    color: #172315;
+    background: #f1f4ec;
 }
 
-.menuButton svg,
-.dropdownIcon {
-    width: 1.5rem;
-    height: 1.5rem;
-    fill: currentColor;
+.workspace {
+    display: grid;
+    grid-template-columns: minmax(19rem, 0.9fr) minmax(0, 1.45fr);
+    align-items: start;
+    gap: 1.5rem;
+    width: min(100%, 96rem);
+    min-width: 0;
+    margin: 0 auto;
+    padding: 1.5rem;
 }
 
-.menuContainer {
-    position: fixed;
-    z-index: 4;
-    inset: 2.75rem 0 0;
+.workspaceTabs {
+    display: none;
+}
+
+.workspacePane {
+    min-width: 0;
+}
+
+.paneTitle {
+    margin: 0;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid #e4e8df;
+    color: #263e24;
+    font-size: 1.15rem;
+}
+
+.editorPane {
+    overflow: hidden;
+    border: 1px solid #d9dfd4;
+    border-radius: 0.6rem;
+    color: #23272f;
+    background: #fff;
+    box-shadow: 0 0.25rem 0.9rem rgb(28 48 24 / 7%);
 }
 
 .menu {
-    position: absolute;
-    z-index: 2;
-    inset: 0 auto 0 0;
-    width: min(22rem, 88vw);
-    max-height: 100%;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    width: 100%;
     color: #23272f;
     background: #fff;
-    box-shadow: 0.5rem 0 1.5rem rgb(0 0 0 / 16%);
 }
 
-.overlay {
-    position: absolute;
-    z-index: 1;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    padding: 0;
-    border: 0;
-    background: rgb(0 0 0 / 58%);
-    cursor: pointer;
+.previewPane {
+    overflow: hidden;
+    border: 1px solid #e0e5dc;
+    border-radius: 0.6rem;
+    background: #fff;
+}
+
+.previewPane header {
+    border-radius: 0.6rem 0.6rem 0 0;
 }
 
 .editorSectionHeading {
@@ -258,6 +302,12 @@ th {
 
 .menuItem[aria-expanded="true"] .dropdownIcon {
     transform: rotate(180deg);
+}
+
+.dropdownIcon {
+    width: 1.5rem;
+    height: 1.5rem;
+    fill: currentColor;
 }
 
 .dropdownForm {
@@ -385,24 +435,13 @@ th {
 }
 
 @media (max-width: 600px) {
-    .navTitle {
-        display: none;
-    }
-
-    .exportActions {
-        left: 0.5rem;
-        gap: 0.3rem;
-    }
-
-    .exportButton {
-        padding: 0.35rem 0.45rem;
+    .saveStatus {
+        max-width: 8rem;
         font-size: 0.7rem;
     }
 
-    .saveStatus {
-        right: 3.25rem;
-        max-width: 22%;
-        font-size: 0.65rem;
+    .workspace {
+        padding: 0 0.75rem 1rem;
     }
 
     header {
@@ -428,30 +467,79 @@ th {
         padding: 0.65rem;
     }
 
-    .menuContainer {
-        inset-block-start: 2.75rem;
-    }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 400px) {
     .navBar {
-        min-height: 3.6rem;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.25rem;
+        padding: 0.4rem 0.75rem;
     }
 
-    .exportActions,
-    .menuButton {
-        top: 0.3rem;
+    .navTitle {
+        font-size: 1.15rem;
+    }
+
+    .navActions {
+        grid-column: 1;
+        width: 100%;
+        justify-content: space-between;
+        gap: 0.5rem;
     }
 
     .saveStatus {
-        top: 2.55rem;
-        right: 0.5rem;
-        max-width: calc(100% - 1rem);
-        text-align: right;
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: calc(100% - 7rem);
     }
 
-    .menuContainer {
-        inset-block-start: 3.6rem;
+    .fileActionsMenu summary {
+        min-height: 2.5rem;
+        white-space: nowrap;
+    }
+}
+
+@media (max-width: 899px) {
+    .workspace {
+        display: block;
+        padding: 0 0.75rem 1rem;
+    }
+
+    .workspaceTabs {
+        position: sticky;
+        top: 2.75rem;
+        z-index: 4;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.35rem;
+        padding: 0.55rem 0;
+        border-bottom: 1px solid #d9dfd4;
+        background: #f5f6f3;
+    }
+
+    .workspaceTab {
+        min-height: 2.75rem;
+        padding: 0.55rem 0.8rem;
+        border: 1px solid #315c34;
+        border-radius: 0.4rem;
+        color: #244927;
+        background: #fff;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .workspaceTab[aria-pressed="true"] {
+        color: #fff;
+        background: #315c34;
+    }
+
+    .previewPane,
+    .editorPane {
+        margin-top: 0.75rem;
+    }
+
+    .workspacePane[hidden] {
+        display: none !important;
     }
 }
 
@@ -492,9 +580,8 @@ th {
     }
 
     .navBar,
-    .menuContainer,
-    .menu,
-    .overlay {
+    .workspaceTabs,
+    .editorPane {
         display: none !important;
     }
 
@@ -517,6 +604,24 @@ th {
         margin: 0;
         padding: 1rem 0 0;
         background: #fff;
+    }
+
+    .workspace {
+        display: block;
+        width: 100%;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .previewPane[hidden] {
+        display: block !important;
+    }
+
+    .previewPane {
+        overflow: visible;
+        border: 0;
+        border-radius: 0;
     }
 
     main > table {

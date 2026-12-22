@@ -1,36 +1,50 @@
-# Project-cv-application
-A simple, interactive CV/resumé builder built with React, styled with CSS, and bundled using Vite. This project is part of my portfolio to demonstrate my front-end skills, especially working with React's component structure, forms, and modern JavaScript tooling (like Webpack, ESLint, and NPM).
+# CV Builder
 
-## Live preview
-https://cv-app-msdanmallan.netlify.app/
+A responsive, client-side CV builder with a live preview and browser-based backup and PDF export.
 
-## ✨ Features
-- Fill in personal, education, and experience information using dropdown menus
-- Instant CV preview rendered based on user input
-- Modular React components for maintainability
-- Clean, responsive layout
-- Fully client-side — no backend required
+[Open the live demo](https://cv-app-msdanmallan.netlify.app/)
 
-## 🛠️ Technologies used
-- React – for building interactive UIs.
-- JavaScript (ES6+)
-- Webpack – for bundling and optimizing assets.
-- NPM – for managing dependencies and scripts.
-- HTML – for structuring content.
-- CSS – for styling and layout.
-- ESLint – for ensuring code quality and consistent formatting.
+## Features
 
-## 📦 Installation
+- Edit personal information, a professional summary, education, work experience, skills, projects, certifications and languages.
+- Add and remove education and work experience entries, along with entries for skills, projects, certifications and languages. Preview changes as you edit.
+- Automatically save the current CV document in browser `localStorage`.
+- Export formatted JSON backups and import schema-validated backups. Importing asks for confirmation before replacing the open CV.
+- Export a print-ready PDF through the browser's native print dialog.
+- Use the two-column editor and preview on desktop, or switch between **Edit CV** and **Preview** on mobile.
+
+## Screenshots
+
+- [Desktop workspace](docs/screenshots/desktop-workspace.png)
+- [Mobile editor](docs/screenshots/mobile-editor.png)
+- [Mobile preview](docs/screenshots/mobile-preview.png)
+- [File actions menu](docs/screenshots/file-actions.png)
+
+## Technology
+
+- React 18 and JavaScript
+- Vite 8
+- CSS
+- ESLint 9
+- Vitest 5, jsdom, and React Testing Library
+
+## Getting started
+
+```sh
 git clone https://github.com/msdanmalan/Project-cv-application.git
-cd cv-builder
+cd Project-cv-application
 npm install
 npm run dev
+```
 
-## 🚀 Usage
-- Click the menu button to open the form.
-- Fill in your details in Personal Info, Education, and Experience sections.
-- Click Save to instantly see the CV update.
-- Customize further by editing the components or styles.
+Vite prints the local development URL after the server starts.
 
-## 📄 License
-This project is open-source and available under the MIT License.
+Run the project checks with:
+
+```sh
+npm test
+npm run lint
+npm run build
+```
+
+To serve a production build locally, run `npm run preview` after `npm run build`.
